@@ -1,0 +1,444 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NAGI ハンド履歴</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@400;700&family=JetBrains+Mono:wght@400;700&display=swap">
+<style>
+/* 航跡 = the wake a boat leaves: paste your hand histories, and every decision is laid out as a trail of dots — green where you sailed with the tide, red where you fought it. */
+:root{
+  --bg:#eef2f6; --panel:#ffffff; --ink:#14203a; --mute:#5d6a85; --line:#d6deea;
+  --felt:#0f5f63; --felt2:#0b4a4d; --tide:#0f8b8d; --sun:#f2a541; --ember:#e0475b; --good:#2f9e5b;
+  --cardbg:#ffffff; --cardink:#14203a; --cardred:#d2364b;
+  --a-fold:#8a96ad; --a-check:#bfe3dd; --a-call:#4fb7a8; --a-s:#f2a541; --a-m:#ec7a4d; --a-b:#e0475b; --a-ai:#5b2a86; --a-limp:#9cc9e0;
+  --display:"Dela Gothic One","Zen Kaku Gothic New",system-ui,sans-serif;
+  --body:"Zen Kaku Gothic New",system-ui,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0a1122; --panel:#121b33; --ink:#e7ecf7; --mute:#93a0bd; --line:#24304f;
+  --felt:#0d4e52; --felt2:#083a3d; --tide:#2cc6c0; --sun:#f6b955; --ember:#ff6b7d; --good:#4cc47e;
+  --a-fold:#56627d; --a-check:#2f6f6b; --a-call:#2fae9f; --a-s:#e9a23f; --a-m:#e8703f; --a-b:#e64a5e; --a-ai:#8d55c7; --a-limp:#3f7896; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0a1122; --panel:#121b33; --ink:#e7ecf7; --mute:#93a0bd; --line:#24304f;
+  --felt:#0d4e52; --felt2:#083a3d; --tide:#2cc6c0; --sun:#f6b955; --ember:#ff6b7d; --good:#4cc47e;
+  --a-fold:#56627d; --a-check:#2f6f6b; --a-call:#2fae9f; --a-s:#e9a23f; --a-m:#e8703f; --a-b:#e64a5e; --a-ai:#8d55c7; --a-limp:#3f7896; color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);line-height:1.6;font-size:14px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1040px;margin:0 auto;padding-block:20px 56px;display:flex;flex-direction:column;gap:16px}
+h1{font-family:var(--display);font-weight:400;font-size:1.7rem;margin:0;letter-spacing:.04em;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+h1 small{font-family:var(--mono);font-size:.72rem;letter-spacing:.2em;color:var(--tide)}
+h2{font-family:var(--display);font-weight:400;font-size:1rem;margin:0 0 8px}
+.lede{margin:0;color:var(--mute);font-size:.92rem;max-width:66ch}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px}
+.note{font-size:.78rem;color:var(--mute)}
+textarea{width:100%;min-height:150px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font-family:var(--mono);font-size:.76rem;padding:10px;resize:vertical}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:99px;padding:6px 16px;font:inherit;font-size:.85rem;cursor:pointer}
+.btn.go{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
+.btn:disabled{opacity:.45;cursor:default}
+.btn:focus-visible,.hand:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.kpi b{font-family:var(--display);font-weight:400;font-size:1.5rem;color:var(--tide)}
+.kpi span{font-size:.78rem;color:var(--mute)}
+.kpi.bad b{color:var(--ember)}
+@media (max-width:640px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.wake{display:flex;gap:3px;flex-wrap:wrap;align-items:center;min-height:18px}
+.wake i{width:12px;height:12px;border-radius:50%;display:inline-block}
+.g0{background:var(--good)}.g1{background:var(--tide)}.g2{background:var(--sun)}.g3{background:var(--ember)}.gx{background:var(--line)}
+.list{display:flex;flex-direction:column;gap:6px}
+.hand{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px 10px;background:var(--bg);cursor:pointer;text-align:left;font:inherit;color:inherit;width:100%}
+.hand[aria-pressed="true"]{border-color:var(--tide);box-shadow:0 0 0 1px var(--tide)}
+.hand .pos{font-family:var(--mono);font-size:.72rem;padding:1px 8px;border-radius:99px;background:var(--panel);border:1px solid var(--line)}
+.hand .loss{font-family:var(--mono);font-size:.8rem}
+.mini{font-family:var(--mono);font-weight:700;letter-spacing:.02em;white-space:nowrap}
+.mini .r{color:var(--cardred)}
+.felt{background:linear-gradient(160deg,var(--felt),var(--felt2));border-radius:16px;padding:12px;color:#fff;display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+.cards{display:flex;gap:5px}
+.card{width:38px;height:52px;border-radius:7px;background:var(--cardbg);color:var(--cardink);display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:var(--mono);font-weight:700;font-size:1rem;line-height:1;box-shadow:0 3px 0 rgba(0,0,0,.25)}
+.card small{font-size:.85rem}.card.red{color:var(--cardred)}
+.felt .lbl{font-size:.72rem;opacity:.8}
+.dec{border-top:1px dashed var(--line);padding-top:10px;margin-top:10px;display:flex;flex-direction:column;gap:6px}
+.dec h3{margin:0;font-size:.9rem;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.verdict{font-family:var(--display);font-weight:400;font-size:.95rem}
+.mix{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--line)}
+.mix i{display:block;height:100%}
+.opts{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:3px 10px;font-size:.8rem;align-items:center}
+.opts .me{font-weight:700}
+.opts .bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}.opts .bar i{display:block;height:100%}
+.num{font-family:var(--mono)}
+.prog{height:8px;border-radius:4px;background:var(--line);overflow:hidden}.prog i{display:block;height:100%;background:var(--tide);width:0}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:.74rem;color:var(--mute)}
+.legend span{display:inline-flex;gap:5px;align-items:center}.legend i{width:10px;height:10px;border-radius:50%;display:inline-block}
+</style></head><body>
+<div class="wrap">
+  <header>
+    <h1>ハンド履歴</h1>
+  </header>
+
+  <section class="panel">
+    <h2>ハンド履歴</h2>
+    <textarea id="hh" placeholder="PokerStars hand history" aria-label="ハンド履歴"></textarea>
+    <div class="row" style="margin-top:8px">
+      <button class="btn go" id="run">▶ 解析</button>
+      <label class="btn" for="file">📁 ファイル</label><input type="file" id="file" accept=".txt,text/plain" multiple hidden>
+      <button class="btn" id="sample">🧪 サンプル</button>
+      <span class="note" id="status"></span>
+    </div>
+    <p class="note" style="margin:8px 0 0">HU · 100BB</p>
+  </section>
+
+  <section id="out" hidden>
+    <div class="kpis">
+      <div class="kpi"><b id="kh">0</b><span>解析したハンド</span></div>
+      <div class="kpi"><b id="kd">0</b><span>判断の数</span></div>
+      <div class="kpi"><b id="ka">–</b><span>GTOどおりの割合</span></div>
+      <div class="kpi bad"><b id="kl">0</b><span>EVロスの合計（bb）</span></div>
+    </div>
+  </section>
+
+  <section class="panel" id="listp" hidden>
+    <div class="row" style="justify-content:space-between"><h2 style="margin:0">ハンド</h2>
+      <div class="legend"><span><i class="g0"></i>完璧</span><span><i class="g1"></i>いいね</span><span><i class="g2"></i>惜しい</span><span><i class="g3"></i>ミス</span><span><i class="gx"></i>対象外</span></div></div>
+    <div class="list" id="list" style="margin-top:10px"></div>
+  </section>
+
+  <section class="panel" id="detail" hidden></section>
+</div>
+
+<script>
+(()=>{
+const RANKS="AKQJT98765432", SUITS="shdc", RK="23456789TJQKA", SU="cdhs";
+const SUITCH={s:"♠",h:"♥",d:"♦",c:"♣"};
+const $=id=>document.getElementById(id);
+const POT0=6, TSTACK=97;
+let IDX=null, PRE=null, FLOPKEY=null;
+const packs={}, shards={};
+
+// ---------- cards
+const cid=c=>RK.indexOf(c[0])*4+SU.indexOf(c[1]);
+const comboIx=(a,b)=>{let x=cid(a),y=cid(b);if(x<y)[x,y]=[y,x];return x*(x-1)/2+y};
+function clsOf(a,b){const ra=RANKS.indexOf(a[0]),rb=RANKS.indexOf(b[0]);const hi=Math.min(ra,rb),lo=Math.max(ra,rb);if(ra===rb)return hi*13+hi;return a[1]===b[1]?hi*13+lo:lo*13+hi}
+function clsName(i){const r=Math.floor(i/13),c=i%13;if(r===c)return RANKS[r]+RANKS[c];return r<c?RANKS[r]+RANKS[c]+"s":RANKS[c]+RANKS[r]+"o"}
+const ALLC=[];for(const r of RANKS)for(const s of SUITS)ALLC.push(r+s);
+function cardsOf(s){const o=[];for(let i=0;i<s.length;i+=2)o.push(s.slice(i,i+2));return o}
+function b64(s){const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
+function i16(s){const u=b64(s);return new Int16Array(u.buffer,u.byteOffset,u.length>>1)}
+const PERMS=(()=>{const o=[];const go=(p,u)=>{if(p.length===4){o.push(p.slice());return}for(let i=0;i<4;i++)if(!u[i]){u[i]=1;p.push(i);go(p,u);p.pop();u[i]=0}};go([],[]);return o})();
+const permCard=(c,p)=>c[0]+SUITS[p[SUITS.indexOf(c[1])]];
+function stab(board){const b=[...board].sort().join();return PERMS.filter(p=>board.map(c=>permCard(c,p)).sort().join()===b)}
+const mini=cs=>cs.map(c=>`<span class="${c[1]==="h"||c[1]==="d"?"r":""}">${c[0]}${SUITCH[c[1]]}</span>`).join("");
+const cardEl=c=>`<div class="card${c[1]==="h"||c[1]==="d"?" red":""}">${c[0]==="T"?"10":c[0]}<small>${SUITCH[c[1]]}</small></div>`;
+function jp(a){if(a==="Fold")return "フォールド";if(a==="Check")return "チェック";if(a==="Call")return "コール";if(a==="Limp")return "リンプ";
+  const [k,v]=a.split(" ");return ({Bet:"ベット",Raise:"レイズ","All-in":"オールイン"}[k]||k)+(k==="All-in"?"":" "+v)}
+function actColor(a,acts){if(a==="Fold")return "var(--a-fold)";if(a==="Check")return "var(--a-check)";if(a==="Call")return "var(--a-call)";if(a==="Limp")return "var(--a-limp)";
+  if(a.startsWith("All-in"))return "var(--a-ai)";const sz=acts.filter(x=>x.startsWith("Bet")||x.startsWith("Raise"));const k=sz.indexOf(a),n=sz.length;if(n===1)return "var(--a-m)";return k===0?"var(--a-s)":k===n-1?"var(--a-b)":"var(--a-m)"}
+
+// ---------- parse hand histories (PokerStars-style text; GG and most sites use the same verbs)
+const money=s=>parseFloat(String(s).replace(/[^0-9.]/g,""));
+function parseAll(txt){
+  const blocks=txt.replace(/\r/g,"").split(/\n(?=(?:PokerStars|Poker Hand|GGPoker|Hand #)[^\n]*#)|\n\s*\n\s*\n/).map(b=>b.trim()).filter(b=>/\*\*\*/.test(b));
+  return blocks.map(parseHand).filter(Boolean);
+}
+function parseHand(t){
+  const L=t.split("\n");
+  const h={raw:t,id:(t.match(/#\s?([A-Z]*\d+)/)||[])[1]||"",seats:{},acts:[],board:[],hero:null,cards:null};
+  let street="pre";
+  for(const ln of L){
+    let m;
+    if(m=ln.match(/^Seat \d+: (.+?) \(([^)]*?) in chips/)){h.seats[m[1]]=money(m[2]);continue}
+    if(m=ln.match(/^(.+?): posts small blind (\S+)/)){h.sb=m[1];h.sbAmt=money(m[2]);continue}
+    if(m=ln.match(/^(.+?): posts big blind (\S+)/)){h.bb=m[1];h.bbAmt=money(m[2]);continue}
+    if(m=ln.match(/^Dealt to (.+?) \[(\S\S) (\S\S)\]/)){h.hero=m[1];h.cards=[m[2],m[3]];continue}
+    if(m=ln.match(/^\*\*\* (FLOP|TURN|RIVER) \*\*\*.*\[([^\]]+)\]\s*$/)){street=m[1].toLowerCase();const cs=m[2].trim().split(/\s+/);
+      if(street==="flop")h.board=cs.slice(0,3);else h.board.push(cs[cs.length-1]);continue}
+    if(/^\*\*\* (SHOW|SUMMARY)/.test(ln))street="done";
+    if(street==="done")continue;
+    if(m=ln.match(/^(.+?): (folds|checks|calls|bets|raises)\s*(\S+)?(?: to (\S+))?/)){
+      const who=m[1],v=m[2];let a={street,who,t:v,ai:/all-in/.test(ln)};
+      if(v==="calls")a.amt=money(m[3]);if(v==="bets")a.to=money(m[3]);if(v==="raises")a.to=money(m[4]);
+      h.acts.push(a);
+    }
+  }
+  if(!h.hero||!h.cards||!h.sb||!h.bb||Object.keys(h.seats).length!==2)return {...h,skip:"ヘッズアップ（2人）のハンドではありません"};
+  const B=h.bbAmt;h.eff=Math.min(...Object.values(h.seats))/B;
+  h.heroPos=h.hero===h.sb?"SB":h.hero===h.bb?"BB":null;
+  if(!h.heroPos)return {...h,skip:"ヒーローがブラインドにいません"};
+  return h;
+}
+
+// ---------- data
+async function loadBase(){
+  if(IDX)return;
+  [IDX,PRE]=await Promise.all([fetch("pack_index.json").then(r=>r.json()),fetch("pre_r0.json").then(r=>r.json())]);
+  FLOPKEY={};for(const x of IDX)FLOPKEY[cardsOf(x.flop).sort().join()]=x.flop;
+}
+async function loadPack(f){
+  if(packs[f])return packs[f];
+  const e=IDX.find(x=>x.flop===f);let buf;
+  if(e&&e.sh){shards[e.sh]=shards[e.sh]||fetch(`sh_${e.sh}.wasm`).then(r=>{if(!r.ok)throw new Error("shard "+r.status);return r.arrayBuffer()});
+    try{buf=new Uint8Array(await shards[e.sh],e.o,e.n)}catch(err){delete shards[e.sh];throw err}}
+  else buf=new Uint8Array(await (await fetch(`pack_${f}.wasm`)).arrayBuffer());
+  const txt=(buf[0]===0x1f&&buf[1]===0x8b)?await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"))).text():new TextDecoder().decode(buf);
+  const d=JSON.parse(txt);d.board=cardsOf(d.flop);d.hands=d.hands.map(s=>s.split(" "));
+  d.nodes.forEach(n=>{n.stb=b64(n.st);if(n.ev)n.evb=i16(n.ev)});
+  return packs[f]=d;
+}
+// actual flop -> stored canonical flop + suit permutation
+function canon(board){for(const p of PERMS){const k=board.map(c=>permCard(c,p)).sort().join();if(FLOPKEY[k])return {f:FLOPKEY[k],p}}return null}
+
+// ---------- action mapping
+// size of a bet/raise as a fraction of the pot after calling
+const frac=(to,me,op,pot)=>(to-op)/Math.max(1e-9,pot+2*op);
+function mapAction(a,labels,st,pot,cme,cop,stackLeft){
+  // a: {t,to,ai}; labels: tree actions; st: tree pot & contributions for the same street
+  if(a.t==="folds")return labels.indexOf("Fold");
+  if(a.t==="checks")return labels.indexOf("Check");
+  if(a.t==="calls")return labels.indexOf("Call")>=0?labels.indexOf("Call"):labels.indexOf("Check");
+  const f=frac(a.to,cme,cop,pot);
+  const sized=labels.map((l,i)=>({l,i})).filter(x=>/^(Bet|Raise|All-in)/.test(x.l));
+  if(!sized.length)return -1;
+  if(a.ai||a.to>=0.9*stackLeft){const ai=sized.find(x=>x.l.startsWith("All-in"));if(ai)return ai.i}
+  let best=-1,bd=1e9;
+  for(const x of sized){const to=parseFloat(x.l.split(" ")[1]);const tf=frac(to,st.cme,st.cop,st.pot);const d=Math.abs(Math.log(Math.max(f,1e-3)/Math.max(tf,1e-3)));if(d<bd){bd=d;best=x.i}}
+  return best;
+}
+// grade from EV loss as % of the pot, or from frequency when there is no EV
+function gradeEv(lossPct,freq){return freq>=0.5||lossPct<1?0:lossPct<4?1:lossPct<10?2:3}
+function gradeFreq(f,maxf){return f>=maxf-1e-9||f>=0.5?0:f>=0.25?1:f>=0.05?2:3}
+
+// ---------- analysis
+async function analyse(h){
+  const out={h,decs:[],note:null,turnable:false};
+  if(h.skip){out.note=h.skip;return out}
+  const B=h.bbAmt,acts=h.acts.map(a=>({...a,to:a.to!=null?a.to/B:undefined,amt:a.amt!=null?a.amt/B:undefined}));
+  const hero=h.hero,heroSB=h.heroPos==="SB";
+  const ci=clsOf(h.cards[0],h.cards[1]),cname=clsName(ci),pj=PRE.classes.indexOf(cname);
+  // ---- preflop
+  const pre=acts.filter(a=>a.street==="pre");
+  const sbA=pre.find(a=>a.who===h.sb), bbA=pre.find(a=>a.who===h.bb);
+  const preNode=(k,choice,label)=>{const n=PRE.hu[k];const s=n.s[pj].map(x=>x/100);const i=choice;const maxf=Math.max(...s);
+    out.decs.push({street:"プリフロップ",where:label,acts:n.a,strat:s,ev:null,pick:i,grade:gradeFreq(s[i]??0,maxf),cls:cname})};
+  if(heroSB&&sbA){const k=sbA.t==="folds"?0:sbA.t==="calls"?1:(sbA.ai||sbA.to>=0.9*h.eff)?3:2;preNode(0,k,"SBで最初のアクション")}
+  if(!heroSB&&sbA&&bbA){
+    if(sbA.t==="raises"&&!sbA.ai&&sbA.to<=4){const k=bbA.t==="folds"?0:bbA.t==="calls"?1:(bbA.ai||bbA.to>=0.9*h.eff)?3:2;preNode(1,k,`SBの${sbA.to.toFixed(1)}bbオープンに対して`)}
+    else if(sbA.t==="calls"){const k=bbA.t==="checks"?0:(bbA.ai||bbA.to>=0.9*h.eff)?2:1;preNode(2,k,"SBのリンプに対して")}
+  }
+  // ---- flop: only SB open (<=4bb) + BB call
+  const srp=sbA&&sbA.t==="raises"&&!sbA.ai&&sbA.to<=4&&bbA&&bbA.t==="calls"&&pre.filter(a=>a.t==="raises").length===1;
+  if(!srp||h.board.length<3){if(!out.note)out.note=h.board.length<3?"プリフロップで終了":"3ベット・リンプのポットは対象外";return out}
+  const cn=canon(h.board.slice(0,3));if(!cn){out.note="このフロップのデータが見つかりません";return out}
+  const PK=await loadPack(cn.f);
+  const pl=heroSB?1:0, mh=h.cards.map(c=>permCard(c,cn.p));
+  const L=PK.hands[pl].length;let hi=PK.hands[pl].indexOf(mh[0]+mh[1]);if(hi<0)hi=PK.hands[pl].indexOf(mh[1]+mh[0]);
+  if(hi<0){out.note=`${cname} はGTOではこのラインに来ない手（採点対象外）`;return out}
+  const realPot=2*sbA.to, scale=realPot/POT0;
+  let id=0;const tacts=[];let st={pot:POT0,cme:0,cop:0};const c={};c[h.sb]=0;c[h.bb]=0;let stopped=false;
+  for(const a of acts.filter(a=>a.street==="flop")){
+    const n=PK.nodes[id];if(!n){stopped=true;break}
+    const actor=a.who===h.sb?1:0;if(actor!==n.p){stopped=true;break}
+    const other=a.who===h.sb?h.bb:h.sb;
+    const tree={pot:POT0,cme:0,cop:0};let tid=0;for(const k of tacts){const nn=PK.nodes[tid];const lab=nn.a[k];if(/^(Bet|Raise|All-in)/.test(lab))tree[nn.p===n.p?"cme":"cop"]=parseFloat(lab.split(" ")[1]);else if(lab==="Call")tree[nn.p===n.p?"cme":"cop"]=tree[nn.p===n.p?"cop":"cme"];tid=nn.ch[k]}
+    const k=mapAction(a,n.a,tree,realPot,c[a.who],c[other],h.eff-realPot/2);
+    if(k<0){stopped=true;break}
+    if(a.who===hero&&hi>=0){
+      const s=n.a.map((_,j)=>n.stb[j*L+hi]/255),ev=n.evb?n.a.map((_,j)=>n.evb[j*L+hi]/100*scale):null;
+      const best=ev?Math.max(...ev):0,loss=ev?Math.max(0,best-ev[k]):0;
+      out.decs.push({street:"フロップ",where:n.p?"BTN":"BB",acts:n.a,strat:s,ev,pick:k,loss,grade:ev?gradeEv(loss/realPot*100,s[k]):gradeFreq(s[k],Math.max(...s)),pot:realPot});
+    }
+    if(a.t==="bets"||a.t==="raises")c[a.who]=a.to;else if(a.t==="calls")c[a.who]=c[other];
+    tacts.push(k);id=n.ch[k];if(id<0)break;
+  }
+  out.flop={f:cn.f,p:cn.p,tacts,PK,pl,hand:mh,realPot,stopped};
+  out.turnable=!stopped&&id===-2&&h.board.length>=4&&!acts.some(a=>a.street==="flop"&&a.ai);
+  if(stopped&&!out.note)out.note="ここから先は解の木と合わず採点停止";
+  return out;
+}
+
+// ---------- WASM solver (turn + river), same engine as 潮見
+let MOD=null,INITERR=null;const pool=[];let jobSeq=0;const waiting={},Q=[];
+const WORKER_SRC=`let X,cur=0;onmessage=async e=>{const m=e.data;if(m.mod){const r=await WebAssembly.instantiate(m.mod,{env:{progress:(i,ex)=>postMessage({id:cur,prog:i,ex})}});X=r.exports;postMessage({ready:1});return}
+cur=m.id;try{const s=new TextEncoder().encode(JSON.stringify(m.req));const p=X.alloc(s.length);new Uint8Array(X.memory.buffer,p,s.length).set(s);const o=X.solve(p,s.length);const n=X.out_len();const out=new TextDecoder().decode(new Uint8Array(X.memory.buffer,o,n).slice());X.dealloc(p,s.length);postMessage({id:m.id,out})}catch(err){postMessage({id:m.id,err:String(err)})}}`;
+async function initPool(){
+  if(MOD)return;MOD=await WebAssembly.compile(await (await fetch("nagi_solver.wasm")).arrayBuffer());
+  const url=URL.createObjectURL(new Blob([WORKER_SRC],{type:"text/javascript"}));
+  const n=Math.max(1,Math.min(2,(navigator.hardwareConcurrency||2)-1));
+  for(let i=0;i<n;i++){const w=new Worker(url);const slot={w,busy:false};
+    w.onmessage=e=>{const m=e.data;if(m.ready)return;const cb=waiting[m.id];if(!cb)return;if(m.prog!=null){cb.prog&&cb.prog(m.prog,m.ex);return}
+      delete waiting[m.id];slot.busy=false;if(m.err)cb.rej(m.err);else cb.res(m.out);pump()};
+    w.postMessage({mod:MOD});pool.push(slot)}
+}
+function pump(){for(const s of pool){if(s.busy)continue;const j=Q.shift();if(!j)return;s.busy=true;waiting[j.id]=j;s.w.postMessage({id:j.id,req:j.req})}}
+function solve(req,prog){return new Promise((res,rej)=>{Q.push({id:++jobSeq,req,res,rej,prog});pump()})}
+function flopReach(PK,acts){const r=[new Float32Array(PK.hands[0].length).fill(1),new Float32Array(PK.hands[1].length).fill(1)];let id=0;
+  for(const a of acts){const n=PK.nodes[id],p=n.p,L=PK.hands[p].length;for(let h=0;h<L;h++)r[p][h]*=n.stb[a*L+h]/255;id=n.ch[a]}return r}
+function turnReq(F,turn){
+  const PK=F.PK,r=flopReach(PK,F.tacts);let x=0,id=0;
+  for(const a of F.tacts){const n=PK.nodes[id],lab=n.a[a];if(lab!=="Check"&&lab!=="Fold"&&lab!=="Call")x=Math.max(x,parseFloat(lab.split(" ")[1]));id=n.ch[a]}
+  const ranges=[0,1].map(p=>{const w=new Array(1326).fill(0);PK.hands[p].forEach((h,i)=>{w[comboIx(h.slice(0,2),h.slice(2))]=r[p][i]});return w});
+  return {board:PK.flop+turn,ranges,iters:400,target:0.5,depth:1,
+    cfg:{pot:POT0+2*x,stack:Math.max(0.5,TSTACK-x),bet_sizes:[[0.75],[0.75]],raise_sizes:[[1],[1]],max_bets:2,allin_threshold:0.67,add_allin:true,street_bets:[[[0.75],[0.75]]],rake:0,rake_cap:0}};
+}
+function riverRoot(T,chanceId,board,card){const ch=T.nodes[chanceId];let k=ch.cards.indexOf(card);
+  if(k<0)for(const p of stab(board)){const k2=ch.cards.indexOf(permCard(card,p));if(k2>=0){k=k2;break}}return k>=0?ch.ch[k]:-1}
+async function analyseTurn(R,onProg){
+  const h=R.h,F=R.flop,B=h.bbAmt;
+  const turn=permCard(h.board[3],F.p);
+  const T=JSON.parse(await solve(turnReq(F,turn),onProg));if(T.error)throw new Error(T.error);
+  const acts=h.acts.map(a=>({...a,to:a.to!=null?a.to/B:undefined}));
+  // real money going into the turn
+  let realPot=F.realPot;{const c={};c[h.sb]=0;c[h.bb]=0;for(const a of acts.filter(a=>a.street==="flop")){const o=a.who===h.sb?h.bb:h.sb;if(a.t==="bets"||a.t==="raises")c[a.who]=a.to;else if(a.t==="calls")c[a.who]=c[o]}realPot+=c[h.sb]+c[h.bb]}
+  const scale=realPot/T.nodes[0].pot, ci=clsOf(F.hand[0],F.hand[1]);
+  const decs=[];let id=0,board4=[...F.PK.board,turn];
+  for(const street of ["turn","river"]){
+    if(street==="river"){
+      if(h.board.length<5||id>=0&&!T.nodes[id].cards)break;
+      if(id<0)break;
+      const rc=permCard(h.board[4],F.p);const rid=riverRoot(T,id,board4,rc);if(rid<0)break;id=rid;
+    }
+    const c={};c[h.sb]=0;c[h.bb]=0;let pot=realPot;
+    if(street==="river"){const tc={};tc[h.sb]=0;tc[h.bb]=0;for(const a of acts.filter(a=>a.street==="turn")){const o=a.who===h.sb?h.bb:h.sb;if(a.t==="bets"||a.t==="raises")tc[a.who]=a.to;else if(a.t==="calls")tc[a.who]=tc[o]}pot+=tc[h.sb]+tc[h.bb]}
+    const tree={pot:T.nodes[id].pot,cme:0,cop:0},tc2=[0,0];
+    for(const a of acts.filter(a=>a.street===street)){
+      const n=T.nodes[id];if(!n||n.cards)return decs;
+      const actor=a.who===h.sb?1:0;if(actor!==n.p)return decs;
+      const other=a.who===h.sb?h.bb:h.sb;
+      const k=mapAction(a,n.a,{pot:n.pot,cme:tc2[n.p],cop:tc2[1-n.p]},pot,c[a.who],c[other],h.eff-pot/2);
+      if(k<0)return decs;
+      if(a.who===h.hero&&!(n.w[ci]>0))return decs;
+      if(a.who===h.hero){const na=n.a.length;const s=n.a.map((_,j)=>n.g[ci*na+j]/200);const ev=n.e?n.a.map((_,j)=>n.e[ci*na+j]/100*scale):null;
+        const best=ev?Math.max(...ev):0,loss=ev?Math.max(0,best-ev[k]):0;
+        decs.push({street:street==="turn"?"ターン":"リバー",where:n.p?"BTN":"BB",acts:n.a,strat:s,ev,pick:k,loss,grade:ev?gradeEv(loss/pot*100,s[k]):gradeFreq(s[k],Math.max(...s)),pot,cls:clsName(ci)});}
+      const lab=n.a[k];if(/^(Bet|Raise|All-in)/.test(lab))tc2[n.p]=parseFloat(lab.split(" ")[1]);else if(lab==="Call")tc2[n.p]=tc2[1-n.p];
+      if(a.t==="bets"||a.t==="raises")c[a.who]=a.to;else if(a.t==="calls")c[a.who]=c[other];
+      id=n.ch[k];if(id<0)return decs;
+    }
+  }
+  return decs;
+}
+
+// ---------- UI
+let RES=[],SEL=-1;
+const GN=["完璧","いいね","惜しい","ミス"],GC=["var(--good)","var(--tide)","var(--sun)","var(--ember)"];
+function summary(){
+  const ds=RES.flatMap(r=>r.decs);const ok=ds.filter(d=>d.grade<=1).length;const loss=ds.reduce((a,d)=>a+(d.loss||0),0);
+  $("kh").textContent=RES.filter(r=>!r.h.skip).length;$("kd").textContent=ds.length;$("ka").textContent=ds.length?Math.round(ok/ds.length*100)+"%":"–";$("kl").textContent=loss.toFixed(2);
+}
+function renderList(){
+  $("out").hidden=false;$("listp").hidden=false;summary();
+  $("list").innerHTML=RES.map((r,i)=>{const h=r.h;const loss=r.decs.reduce((a,d)=>a+(d.loss||0),0);
+    const dots=r.decs.map(d=>`<i class="g${d.grade}" title="${d.street} ${GN[d.grade]}"></i>`).join("")+(r.turnable&&!r.turnDone?'<i class="gx" title="ターン以降は未解析"></i>':"")||'<i class="gx"></i>';
+    return `<button class="hand" data-i="${i}" aria-pressed="${i===SEL}"><span class="mini">${h.cards?mini(h.cards):"??"}</span><span class="pos">${h.heroPos||"–"}</span>
+      <span style="min-width:0"><span class="mini">${h.board.length?mini(h.board):'<span class="note">プリフロップのみ</span>'}</span><span class="wake">${dots}</span></span>
+      <span class="loss" style="color:${loss>0.005?"var(--ember)":"var(--mute)"}">${r.decs.length?(loss>0.005?"-"+loss.toFixed(2)+"bb":"±0"):(r.note?"対象外":"")}</span></button>`}).join("");
+  $("list").querySelectorAll(".hand").forEach(b=>b.onclick=()=>{SEL=+b.dataset.i;renderList();renderDetail()});
+}
+function decHTML(d){
+  const na=d.acts.length;const order=[...Array(na).keys()];
+  return `<div class="dec"><h3><span>${d.street}</span><span class="note">${d.where||""}${d.cls?" · "+d.cls:""}${d.pot?` · ポット ${d.pot.toFixed(1)}bb`:""}</span>
+    <span class="verdict" style="color:${GC[d.grade]}">${GN[d.grade]}</span><span class="note">あなた：<b>${jp(d.acts[d.pick])}</b>${d.ev?` · EVロス <b class="num">${d.loss.toFixed(2)}bb</b>`:` · GTOの頻度 ${(d.strat[d.pick]*100).toFixed(0)}%`}</span></h3>
+    <div class="mix">${order.map(k=>`<i style="width:${d.strat[k]*100}%;background:${actColor(d.acts[k],d.acts)}" title="${jp(d.acts[k])}"></i>`).join("")}</div>
+    <div class="opts">${order.map(k=>`<span class="${k===d.pick?"me":""}">${jp(d.acts[k])}${k===d.pick?" ←":""}</span><span class="bar"><i style="width:${d.strat[k]*100}%;background:${actColor(d.acts[k],d.acts)}"></i></span><span class="num">${(d.strat[k]*100).toFixed(0)}%</span><span class="num">${d.ev?(d.ev[k]>=0?"+":"")+d.ev[k].toFixed(2)+"bb":""}</span>`).join("")}</div></div>`;
+}
+function renderDetail(){
+  const r=RES[SEL];if(!r){$("detail").hidden=true;return}
+  const h=r.h;const box=$("detail");box.hidden=false;
+  box.innerHTML=`<div class="row" style="justify-content:space-between"><h2 style="margin:0">ハンド ${h.id?"#"+h.id:SEL+1}</h2><span class="note">${h.heroPos?`あなたは${h.heroPos}`:""}${h.eff?` · 有効スタック ${h.eff.toFixed(0)}bb${Math.abs(h.eff-100)>20?"（100bbの解で近似）":""}`:""}</span></div>
+    <div class="felt" style="margin-top:8px"><div><div class="lbl">あなたの手</div><div class="cards">${h.cards?h.cards.map(cardEl).join(""):""}</div></div>
+      ${h.board.length?`<div><div class="lbl">ボード</div><div class="cards">${h.board.map(cardEl).join("")}</div></div>`:""}</div>
+    ${r.decs.map(decHTML).join("")}
+    ${r.note?`<p class="note">${r.note}</p>`:""}
+    ${r.turnable&&!r.turnDone?`<div class="dec"><div class="row"><button class="btn go" id="tgo">▶ ターン・リバーも採点</button><span class="note">⏱ 数十秒</span></div><div class="prog" id="tprog" hidden><i></i></div><span class="note" id="tmeta"></span></div>`:""}
+    ${r.turnErr?`<p class="note">ターンの計算に失敗しました：${r.turnErr}</p>`:""}`;
+  const b=$("tgo");if(b)b.onclick=async()=>{b.disabled=true;$("tprog").hidden=false;$("tmeta").textContent="準備中…";
+    try{await initPool();const decs=await analyseTurn(r,(i,ex)=>{const p=Math.max(4,Math.min(100,100*Math.log(30/Math.max(ex,0.5))/Math.log(60)));const el=$("tprog");if(el)el.firstChild.style.width=p+"%";const m=$("tmeta");if(m)m.textContent=`反復 ${i}回 ・ 誤差 ${ex.toFixed(2)}% ポット`});
+      r.decs.push(...decs);r.turnDone=true;if(!decs.length)r.note=(r.note?r.note+" ":"")+"ターン以降の判断なし"}
+    catch(e){r.turnErr=String(e);r.turnDone=true}
+    renderList();renderDetail()};
+}
+async function run(txt){
+  $("status").textContent="読み込み中…";$("run").disabled=true;
+  try{await loadBase();const hs=parseAll(txt);if(!hs.length){$("status").textContent="0 hands";return}
+    RES=[];for(let i=0;i<hs.length;i++){$("status").textContent=`解析中… ${i+1} / ${hs.length}`;try{RES.push(await analyse(hs[i]))}catch(e){RES.push({h:hs[i],decs:[],note:"解析できませんでした："+e.message})}}
+    SEL=RES.findIndex(r=>r.decs.some(d=>d.grade>=2));if(SEL<0)SEL=0;
+    $("status").textContent=`${hs.length}ハンドを読み込みました`;renderList();renderDetail();
+  }catch(e){$("status").textContent="読み込みに失敗しました："+e.message}
+  finally{$("run").disabled=false}
+}
+$("run").onclick=()=>run($("hh").value);
+$("file").onchange=async e=>{const fs=[...e.target.files];const t=(await Promise.all(fs.map(f=>f.text()))).join("\n\n\n");$("hh").value=t;run(t)};
+const SAMPLE=`PokerStars Hand #900001: Hold'em No Limit ($0.25/$0.50 USD) - 2026/12/01 21:00:00 JST
+Table 'Nagi I' 2-max Seat #1 is the button
+Seat 1: Hero ($50 in chips)
+Seat 2: Villain ($50 in chips)
+Hero: posts small blind $0.25
+Villain: posts big blind $0.50
+*** HOLE CARDS ***
+Dealt to Hero [Ah Jd]
+Hero: raises $0.75 to $1.25
+Villain: calls $0.75
+*** FLOP *** [Ks 7h 2d]
+Villain: checks
+Hero: bets $0.83
+Villain: calls $0.83
+*** TURN *** [Ks 7h 2d] [9c]
+Villain: checks
+Hero: bets $3.10
+Villain: folds
+*** SUMMARY ***
+
+
+PokerStars Hand #900002: Hold'em No Limit ($0.25/$0.50 USD) - 2026/12/01 21:01:10 JST
+Table 'Nagi I' 2-max Seat #2 is the button
+Seat 1: Hero ($50 in chips)
+Seat 2: Villain ($50 in chips)
+Villain: posts small blind $0.25
+Hero: posts big blind $0.50
+*** HOLE CARDS ***
+Dealt to Hero [9s 8s]
+Villain: raises $0.75 to $1.25
+Hero: calls $0.75
+*** FLOP *** [Td 7s 3h]
+Hero: checks
+Villain: bets $0.83
+Hero: folds
+*** SUMMARY ***
+
+
+PokerStars Hand #900003: Hold'em No Limit ($0.25/$0.50 USD) - 2026/12/01 21:02:30 JST
+Table 'Nagi I' 2-max Seat #1 is the button
+Seat 1: Hero ($50 in chips)
+Seat 2: Villain ($50 in chips)
+Hero: posts small blind $0.25
+Villain: posts big blind $0.50
+*** HOLE CARDS ***
+Dealt to Hero [Kc 4d]
+Hero: folds
+*** SUMMARY ***
+
+
+PokerStars Hand #900004: Hold'em No Limit ($0.25/$0.50 USD) - 2026/12/01 21:03:40 JST
+Table 'Nagi I' 2-max Seat #2 is the button
+Seat 1: Hero ($50 in chips)
+Seat 2: Villain ($50 in chips)
+Villain: posts small blind $0.25
+Hero: posts big blind $0.50
+*** HOLE CARDS ***
+Dealt to Hero [Qh Qc]
+Villain: raises $0.75 to $1.25
+Hero: calls $0.75
+*** FLOP *** [Js 8s 4d]
+Hero: bets $2.25
+Villain: calls $2.25
+*** TURN *** [Js 8s 4d] [2c]
+Hero: checks
+Villain: checks
+*** RIVER *** [Js 8s 4d 2c] [6h]
+Hero: bets $5
+Villain: calls $5
+*** SHOW DOWN ***
+*** SUMMARY ***`;
+$("sample").onclick=()=>{$("hh").value=SAMPLE;run(SAMPLE)};
+})();
+</script>
+</body></html>

@@ -1,0 +1,157 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>NAGI</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@400;700&family=JetBrains+Mono:wght@400;700&display=swap">
+<style>
+/* layout: 一画面のアプリ。上に潮の帯（ロゴ＋タブ）、下はツール1つを全面に。ホームは4つの入口カード */
+:root{
+  --bg:#eef2f6; --panel:#ffffff; --ink:#14203a; --mute:#5d6a85; --line:#d6deea;
+  --tide:#0f8b8d; --deep:#0b3b4f; --sun:#f2a541; --ember:#e0475b; --foam:#e3f3f2;
+  --display:"Dela Gothic One","Zen Kaku Gothic New",system-ui,sans-serif;
+  --body:"Zen Kaku Gothic New",system-ui,-apple-system,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0b1322; --panel:#121d31; --ink:#e7edf7; --mute:#93a1bb; --line:#24324c;
+  --tide:#2cc0bf; --deep:#06202c; --sun:#f5b35a; --ember:#f0687a; --foam:#10303a; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0b1322; --panel:#121d31; --ink:#e7edf7; --mute:#93a1bb; --line:#24324c;
+  --tide:#2cc0bf; --deep:#06202c; --sun:#f5b35a; --ember:#f0687a; --foam:#10303a; color-scheme:dark}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);display:flex;flex-direction:column;overflow:hidden}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--deep)}
+
+/* 潮の帯 */
+.bar{flex:0 0 auto;background:var(--deep);color:#e9f6f5;position:relative;overflow:hidden;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.bar canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:.55}
+.bar-in{position:relative;display:flex;align-items:center;gap:14px;height:56px}
+.logo{display:flex;align-items:baseline;gap:8px;text-decoration:none;color:inherit;flex:0 0 auto}
+.logo b{font-family:var(--display);font-weight:400;font-size:1.5rem;letter-spacing:.06em}
+.logo span{font-family:var(--display);font-size:1.05rem;color:#7fe0d9}
+nav{display:flex;gap:4px;margin-left:auto;overflow-x:auto;scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+nav a{display:flex;align-items:center;gap:6px;padding:8px 12px;border-radius:999px;color:#bfe1df;text-decoration:none;
+  font-weight:700;font-size:.92rem;white-space:nowrap;transition:background .15s,color .15s}
+nav a:hover{background:rgba(255,255,255,.08);color:#fff}
+nav a:focus-visible{outline:2px solid var(--sun);outline-offset:2px}
+nav a[aria-current="page"]{background:#e9f6f5;color:#0b3b4f}
+nav a i{font-style:normal;font-family:var(--display);font-size:.95rem}
+@media (max-width:560px){
+  .logo span{display:none}
+  .logo b{font-size:1.15rem}
+  .bar-in{gap:8px}
+  nav{gap:0}
+  nav a{padding:7px 9px;font-size:.8rem}
+}
+
+/* 本体 */
+main{flex:1 1 auto;position:relative;min-height:0}
+iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:var(--bg)}
+.home{position:absolute;inset:0;overflow-y:auto;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:28px 40px}
+.home{background:radial-gradient(120% 80% at 50% -10%,color-mix(in srgb,var(--tide) 22%,var(--deep)) 0%,var(--deep) 55%,#040b12 100%);color:#e9f6f5}
+.wrap{max-width:980px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;justify-content:center;gap:40px;padding-block:24px}
+.mark{display:flex;flex-direction:column;align-items:center;gap:10px}
+.mark b{font-family:var(--display);font-weight:400;font-size:clamp(3.4rem,13vw,7.5rem);letter-spacing:.14em;line-height:1;margin-right:-.14em;
+  background:linear-gradient(180deg,#ffffff 0%,#9fe7e1 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.mark svg{width:min(320px,70%);height:auto;opacity:.8}
+.tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media (max-width:700px){.tools{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tool{position:relative;display:flex;flex-direction:column;justify-content:space-between;gap:28px;min-height:150px;padding:18px;border-radius:18px;
+  background:rgba(255,255,255,.04);border:1px solid rgba(159,231,225,.16);color:#e9f6f5;text-decoration:none;overflow:hidden;
+  transition:transform .18s,border-color .18s,background .18s}
+.tool::after{content:"";position:absolute;inset:auto -30% -60% -30%;height:80%;background:radial-gradient(closest-side,rgba(44,192,191,.35),transparent);opacity:0;transition:opacity .25s}
+.tool:hover{transform:translateY(-3px);border-color:#2cc0bf;background:rgba(255,255,255,.07)}
+.tool:hover::after{opacity:1}
+.tool:focus-visible{outline:2px solid var(--sun);outline-offset:3px}
+.tool svg{width:34px;height:34px;stroke:#7fe0d9;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.tool h2{margin:0;font-family:var(--display);font-weight:400;font-size:clamp(1rem,2.6vw,1.3rem);letter-spacing:.04em;position:relative;z-index:1}
+.tool small{position:absolute;top:18px;right:18px;font-family:var(--mono);font-size:.68rem;letter-spacing:.12em;color:#7fe0d9;opacity:.75}
+.loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:.9rem;pointer-events:none}
+@media (prefers-reduced-motion:reduce){.tool{transition:none}.bar canvas{display:none}}
+</style>
+
+<header class="bar">
+  <canvas id="wave" aria-hidden="true"></canvas>
+  <div class="bar-in">
+    <a class="logo" href="#home" aria-label="NAGI"><b>NAGI</b></a>
+    <nav id="nav" aria-label="ツール">
+      <a href="#drill" data-v="drill">ドリル</a>
+      <a href="#shiomi" data-v="shiomi">ポストフロップ</a>
+      <a href="#choryu" data-v="choryu">プリフロップ</a>
+      <a href="#koseki" data-v="koseki">ハンド履歴</a>
+      <a href="#icm" data-v="icm">ICM</a>
+      <a href="#lab" data-v="lab">ラボ</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <section class="home" id="home">
+    <div class="wrap">
+      <div class="mark"><b>NAGI</b><svg viewBox="0 0 320 16" aria-hidden="true"><path d="M0 8 Q20 0 40 8 T80 8 T120 8 T160 8 T200 8 T240 8 T280 8 T320 8" fill="none" stroke="#2cc0bf" stroke-width="1.5"/></svg></div>
+      <div class="tools">
+        <a class="tool" href="#drill"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/></svg><small>QUIZ</small><h2>ドリル</h2></a>
+        <a class="tool" href="#shiomi"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="6" height="12" rx="1.2"/><rect x="9" y="6" width="6" height="12" rx="1.2"/><rect x="15.5" y="6" width="6" height="12" rx="1.2"/></svg><small>HU</small><h2>ポストフロップ</h2></a>
+        <a class="tool" href="#choryu"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg><small>6-MAX</small><h2>プリフロップ</h2></a>
+        <a class="tool" href="#koseki"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h13"/><circle cx="19" cy="12" r="1.3"/></svg><small>REVIEW</small><h2>ハンド履歴</h2></a>
+        <a class="tool" href="#icm"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 21h8"/></svg><small>MTT</small><h2>ICM</h2></a>
+        <a class="tool" href="#lab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4A2 2 0 0 0 19 18l-5-9V3"/><path d="M7.5 15h9"/></svg><small>SOLVER</small><h2>ラボ</h2></a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+const PAGES={lab:"lab.html",drill:"drill.html",shiomi:"shiomi.html",choryu:"choryu.html",koseki:"koseki.html",icm:"migiwa.html"};
+const TITLES={home:"NAGI",lab:"ラボ · NAGI",drill:"ドリル · NAGI",shiomi:"ポストフロップ · NAGI",choryu:"プリフロップ · NAGI",koseki:"ハンド履歴 · NAGI",icm:"ICM · NAGI"};
+const main=document.getElementById("main"), home=document.getElementById("home"), frames={};
+
+function syncTheme(f){
+  try{
+    const t=document.documentElement.getAttribute("data-theme"), r=f.contentDocument&&f.contentDocument.documentElement;
+    if(!r) return;
+    if(t) r.setAttribute("data-theme",t); else r.removeAttribute("data-theme");
+  }catch(e){}
+}
+function show(v){
+  if(!(v in PAGES)) v="home";
+  home.hidden=v!=="home";
+  for(const k in frames) frames[k].hidden=k!==v;
+  if(v!=="home" && !frames[v]){
+    const f=document.createElement("iframe");
+    f.src=PAGES[v]; f.title=TITLES[v];
+    f.addEventListener("load",()=>syncTheme(f));
+    main.appendChild(f); frames[v]=f;
+  }
+  document.querySelectorAll("#nav a").forEach(a=>{
+    if(a.dataset.v===v) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current");
+  });
+  document.title=TITLES[v];
+}
+new MutationObserver(()=>{for(const k in frames) syncTheme(frames[k]);})
+  .observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
+addEventListener("hashchange",()=>show(location.hash.slice(1)));
+show(location.hash.slice(1));
+
+/* 帯の波 */
+(()=>{
+  const c=document.getElementById("wave"), x=c.getContext("2d");
+  if(matchMedia("(prefers-reduced-motion:reduce)").matches) return;
+  let w,h,t=0;
+  function size(){const d=devicePixelRatio||1;w=c.clientWidth;h=c.clientHeight;c.width=w*d;c.height=h*d;x.setTransform(d,0,0,d,0,0);}
+  size(); addEventListener("resize",size);
+  (function draw(){
+    x.clearRect(0,0,w,h);
+    [[.35,"rgba(44,192,191,.35)",18],[.6,"rgba(127,224,217,.22)",26]].forEach(([k,col,len],i)=>{
+      x.beginPath();
+      for(let px=0;px<=w;px+=6){const y=h*(.62+i*.12)+Math.sin(px/(60+len)+t*k)*4+Math.sin(px/23+t*k*1.7)*1.5;px?x.lineTo(px,y):x.moveTo(px,y);}
+      x.lineTo(w,h);x.lineTo(0,h);x.closePath();x.fillStyle=col;x.fill();
+    });
+    t+=.03; requestAnimationFrame(draw);
+  })();
+})();
+</script>
+
+</body></html>

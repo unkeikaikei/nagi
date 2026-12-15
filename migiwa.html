@@ -1,0 +1,561 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>NAGI ICM</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@700;800&family=IBM+Plex+Sans+JP:wght@400;500;700&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: left = 卓の設定 (stacks, payouts), right = 結果 (seats strip, 13x13 range, bubble-factor map, drill). Stacks to one column on phones. */
+:root{
+  --bg:#eef1f2; --panel:#ffffff; --ink:#15232b; --mute:#5d6d75; --line:#d3dbde;
+  --tide:#0e7a70; --tide-soft:#cfe8e4; --gold:#b7791f; --gold-soft:#f3e2c4; --bad:#b4442f; --good:#1f7a3a;
+  --cell:#e4e9eb; --hatch:rgba(183,121,31,.55);
+  --f-disp:"Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho",serif;
+  --f-body:"IBM Plex Sans JP","Hiragino Sans","Yu Gothic",system-ui,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0e1619; --panel:#152126; --ink:#e3eaec; --mute:#8fa1a8; --line:#26363c;
+  --tide:#3fb8a9; --tide-soft:#173c39; --gold:#e0a64a; --gold-soft:#3d3020; --bad:#e2735d; --good:#5cc27a;
+  --cell:#1d2b30; --hatch:rgba(224,166,74,.6); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e1619; --panel:#152126; --ink:#e3eaec; --mute:#8fa1a8; --line:#26363c;
+  --tide:#3fb8a9; --tide-soft:#173c39; --gold:#e0a64a; --gold-soft:#3d3020; --bad:#e2735d; --good:#5cc27a;
+  --cell:#1d2b30; --hatch:rgba(224,166,74,.6); color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:14px;line-height:1.6;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 48px}
+.wrap{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+header{display:flex;align-items:flex-end;gap:18px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:14px}
+.mark{font-family:var(--f-disp);font-size:56px;line-height:1;font-weight:800;color:var(--tide);position:relative}
+.mark::after{content:"";position:absolute;left:-4px;right:-4px;bottom:6px;height:3px;background:var(--gold);opacity:.8}
+header h1{margin:0;font-size:20px;font-weight:700;letter-spacing:.02em}
+header p{margin:2px 0 0;color:var(--mute);max-width:62ch;text-wrap:pretty}
+.cols{display:grid;grid-template-columns:330px minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+h2{margin:0;font-size:13px;letter-spacing:.12em;color:var(--mute);font-weight:700}
+h3{margin:0;font-size:16px}
+label{font-size:12px;color:var(--mute)}
+select,input{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 8px;width:100%}
+input[type=number]{font-family:var(--f-mono)}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--tide);outline-offset:1px}
+.seatrows{display:flex;flex-direction:column;gap:6px}
+.seatrow{display:grid;grid-template-columns:58px 1fr 30px;gap:8px;align-items:center}
+.seatrow b{font-family:var(--f-mono);font-size:13px}
+.row2{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.btn{font:inherit;font-weight:700;border:1px solid var(--tide);background:var(--tide);color:var(--panel);border-radius:6px;padding:8px 12px;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--tide)}
+.btn.sm{padding:2px 6px;font-size:12px;font-weight:500}
+.btn:disabled{opacity:.5;cursor:progress}
+.status{font-size:12px;color:var(--mute);font-family:var(--f-mono);min-height:1.4em}
+.seats{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}
+.seat{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--bg);display:flex;flex-direction:column;gap:2px;font-variant-numeric:tabular-nums}
+.seat .pos{font-weight:700;font-size:13px;display:flex;justify-content:space-between}
+.seat .stk{font-family:var(--f-mono);color:var(--mute);font-size:12px}
+.seat .eq{font-family:var(--f-mono);font-size:15px}
+.seat .d{font-family:var(--f-mono);font-size:11px}
+.up{color:var(--good)} .down{color:var(--bad)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:inherit;font-size:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:3px 10px;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--tide);color:var(--panel);border-color:var(--tide)}
+.rangebox{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:16px;align-items:start}
+@media (max-width:640px){.rangebox{grid-template-columns:minmax(0,1fr)}}
+.grid{display:grid;grid-template-columns:repeat(13,1fr);gap:2px;max-width:560px;width:100%}
+.c{aspect-ratio:1;max-width:100%;border-radius:3px;background:var(--cell);position:relative;overflow:hidden;font-family:var(--f-mono);font-size:clamp(7px,1.25vw,11px);display:flex;align-items:flex-start;justify-content:flex-start;padding:2px 3px;cursor:pointer;color:var(--ink)}
+.c .f{position:absolute;left:0;right:0;bottom:0;background:var(--tide);opacity:.85}
+.c .h{position:absolute;inset:0;background:repeating-linear-gradient(135deg,var(--hatch) 0 3px,transparent 3px 6px)}
+.c span{position:relative;z-index:1}
+.c.sel{outline:2px solid var(--gold);outline-offset:-2px}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mute);align-items:center}
+.sw{display:inline-block;width:12px;height:12px;border-radius:2px;vertical-align:-2px;margin-right:4px}
+.info{font-size:13px;display:flex;flex-direction:column;gap:8px;font-variant-numeric:tabular-nums}
+.big{font-family:var(--f-mono);font-size:22px}
+.kv{display:flex;justify-content:space-between;gap:8px;border-bottom:1px dashed var(--line);padding-bottom:2px}
+.kv span:last-child{font-family:var(--f-mono)}
+.tblwrap{overflow-x:auto}
+table{border-collapse:collapse;font-variant-numeric:tabular-nums;font-family:var(--f-mono);font-size:12px}
+th,td{padding:5px 8px;text-align:center;border:1px solid var(--line)}
+th{font-family:var(--f-body);font-weight:700;background:var(--bg)}
+.note{font-size:12px;color:var(--mute);max-width:72ch;text-wrap:pretty;margin:0}
+.drill{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media (max-width:640px){.drill{grid-template-columns:minmax(0,1fr)}}
+.cards{display:flex;gap:6px}
+.card{width:46px;height:64px;border-radius:6px;border:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:var(--f-mono);font-size:20px;font-weight:600;line-height:1}
+.card small{font-size:16px}
+.red{color:var(--bad)}
+.verdict{border-radius:8px;padding:10px 12px;background:var(--bg);border:1px solid var(--line);font-size:13px}
+.verdict.ok{border-color:var(--good)} .verdict.ng{border-color:var(--bad)}
+.score{font-family:var(--f-mono);font-size:12px;color:var(--mute)}
+@media (prefers-reduced-motion:no-preference){.c .f{transition:height .25s ease}}
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="mark" aria-hidden="true">🏆</div>
+    <div>
+      <h1>ICM</h1>
+    </div>
+  </header>
+
+  <div class="cols">
+    <section class="panel" aria-labelledby="setup-h">
+      <h2 id="setup-h">卓</h2>
+      <div>
+        <label for="preset">プリセット</label>
+        <select id="preset"></select>
+      </div>
+      <div>
+        <label>スタック（BB、アクション順）</label>
+        <div class="seatrows" id="seatrows"></div>
+        <div style="display:flex;gap:6px;margin-top:6px">
+          <button class="btn ghost sm" id="addP" type="button">＋ 1人追加</button>
+          <button class="btn ghost sm" id="rmP" type="button">− 1人減らす</button>
+        </div>
+      </div>
+      <div>
+        <label for="payouts">配当（1位, 2位, …）</label>
+        <input id="payouts" type="text" inputmode="decimal">
+      </div>
+      <div class="row2">
+        <div><label for="sb">SB</label><input id="sb" type="number" step="0.1" min="0"></div>
+        <div><label for="ante">アンティ/人</label><input id="ante" type="number" step="0.025" min="0"></div>
+        <div><label for="bbante">BBアンティ</label><input id="bbante" type="number" step="0.1" min="0"></div>
+      </div>
+      <button class="btn" id="solve" type="button">▶ 解く</button>
+      <div class="status" id="status" aria-live="polite">準備中…</div>
+    </section>
+
+    <div style="display:flex;flex-direction:column;gap:20px;min-width:0">
+      <section class="panel" aria-labelledby="seats-h">
+        <h2 id="seats-h">賞金期待値（プール比）</h2>
+        <div class="seats" id="seats"></div>
+      </section>
+
+      <section class="panel" aria-labelledby="range-h">
+        <h2 id="range-h">レンジ</h2>
+        <div class="chips" id="nodes" role="group" aria-label="判断する場面"></div>
+        <div class="chips" role="group" aria-label="表示">
+          <button class="chip" id="vIcm" aria-pressed="true" type="button">ICM</button>
+          <button class="chip" id="vCmp" aria-pressed="false" type="button">チップEVと比較</button>
+        </div>
+        <div class="rangebox">
+          <div class="grid" id="grid" role="grid" aria-label="13×13 ハンド表"></div>
+          <div class="info" id="info"></div>
+        </div>
+        <div class="legend" id="legend"></div>
+      </section>
+
+      <section class="panel" aria-labelledby="bf-h">
+        <h2 id="bf-h">バブルファクター</h2>
+        <div class="tblwrap"><table id="bf"></table></div>
+      </section>
+
+      <section class="panel" aria-labelledby="drill-h">
+        <h2 id="drill-h">練習</h2>
+        <div class="drill">
+          <div style="display:flex;flex-direction:column;gap:10px">
+            <div id="qtext" style="font-size:15px"></div>
+            <div class="cards" id="qcards"></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap" id="qbtns"></div>
+            <div class="score" id="score"></div>
+          </div>
+          <div class="verdict" id="verdict"></div>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script type="text/plain" id="core-src">// NAGI ICM core (JS port of src/icm.rs). Pure functions; used in a Web Worker and in node tests.
+const NC = 169;
+function icmEquity(stacks, payouts) {
+  const n = stacks.length, eq = new Array(n).fill(0);
+  const alive = [], bust = [];
+  for (let i = 0; i < n; i++) (stacks[i] > 1e-12 ? alive : bust).push(i);
+  const na = alive.length;
+  bust.forEach((i, r) => { eq[i] = payouts[na + r] || 0; });
+  if (!na) return eq;
+  const paid = Math.min(payouts.length, na);
+  const s = alive.map(i => stacks[i]);
+  const total = s.reduce((a, b) => a + b, 0);
+  const full = 1 << na, prob = new Float64Array(full), sum = new Float64Array(full);
+  prob[0] = 1;
+  for (let u = 0; u < full; u++) {
+    if (u > 0) { const low = 31 - Math.clz32(u & -u); sum[u] = sum[u & (u - 1)] + s[low]; }
+    let placed = 0; for (let x = u; x; x &= x - 1) placed++;
+    if (prob[u] === 0 || placed >= paid) continue;
+    const rest = total - sum[u];
+    for (let j = 0; j < na; j++) if (!((u >> j) & 1)) {
+      const p = prob[u] * s[j] / rest;
+      eq[alive[j]] += p * payouts[placed];
+      prob[u | (1 << j)] += p;
+    }
+  }
+  return eq;
+}
+function positionNames(n) {
+  if (n === 2) return ["SB", "BB"];
+  const tail = ["BB", "SB", "BTN", "CO", "HJ", "LJ"];
+  return Array.from({ length: n }, (_, i) => { const fe = n - 1 - i; return fe < 6 ? tail[fe] : i === 0 ? "UTG" : "UTG+" + i; });
+}
+function posts(spot) {
+  const n = spot.stacks.length;
+  return spot.stacks.map((st, i) => {
+    let p = spot.ante || 0;
+    if (i === n - 1) p += spot.bb + (spot.bb_ante || 0); else if (i === n - 2) p += spot.sb;
+    return Math.min(p, st);
+  });
+}
+function normPay(spot) { const t = spot.payouts.reduce((a, b) => a + b, 0); return spot.payouts.map(p => p / t); }
+function steal(spot, k) {
+  const ps = posts(spot), dead = ps.reduce((a, b) => a + b, 0);
+  return icmEquity(spot.stacks.map((s, i) => s - ps[i] + (i === k ? dead : 0)), normPay(spot));
+}
+function showdown(spot, k, m, w) {
+  const ps = posts(spot), n = spot.stacks.length;
+  const dead = i => Math.min((spot.ante || 0) + (i === n - 1 ? (spot.bb_ante || 0) : 0), spot.stacks[i]);
+  const live = Math.max(0, Math.min(spot.stacks[k] - dead(k), spot.stacks[m] - dead(m)));
+  let pot = 0;
+  const st = spot.stacks.map((s, i) => { const c = (i === k || i === m) ? dead(i) + live : ps[i]; pot += c; return s - c; });
+  st[w] += pot;
+  return icmEquity(st, normPay(spot));
+}
+// table: {EQ: Float64Array(169*169), W: Float64Array(169*169), wsum, pr}
+function decodeTable(json) {
+  const b64 = s => typeof atob === "function" ? Uint8Array.from(atob(s), c => c.charCodeAt(0)) : new Uint8Array(Buffer.from(s, "base64"));
+  const eb = b64(json.eq), wb = b64(json.w);
+  const EQ = new Float64Array(NC * NC), W = new Float64Array(NC * NC);
+  for (let i = 0; i < NC * NC; i++) { EQ[i] = (eb[2 * i] | (eb[2 * i + 1] << 8)) / 65535; W[i] = wb[i]; }
+  const wsum = new Float64Array(NC), pr = new Float64Array(NC);
+  for (let a = 0; a < NC; a++) { let s = 0; for (let b = 0; b < NC; b++) s += W[a * NC + b]; wsum[a] = s; const i = Math.floor(a / 13), j = a % 13; pr[a] = (i === j ? 6 : i < j ? 4 : 12) / 1326; }
+  return { EQ, W, wsum, pr };
+}
+function makeSolver(T, spot) {
+  const n = spot.stacks.length, { EQ, W, wsum, pr } = T;
+  const win = [], lose = [], st = [];
+  for (let k = 0; k < n; k++) { win.push([]); lose.push([]); st.push(steal(spot, k)); for (let m = 0; m < n; m++) { win[k].push(m > k ? showdown(spot, k, m, k) : null); lose[k].push(m > k ? showdown(spot, k, m, m) : null); } }
+  const arr = () => Array.from({ length: n }, () => new Float64Array(NC).fill(0.5));
+  const arr2 = () => Array.from({ length: n }, () => Array.from({ length: n }, () => new Float64Array(NC).fill(0.5)));
+  const z = () => Array.from({ length: n }, () => new Float64Array(2 * NC));
+  const z2 = () => Array.from({ length: n }, () => Array.from({ length: n }, () => new Float64Array(2 * NC)));
+  const S = { n, push: arr(), call: arr2(), rp: z(), rc: z2(), sp: z(), sc: z2(), iters: 0 };
+  function evaluate(push, call) {
+    const node = Array.from({ length: n }, () => new Float64Array(n));
+    node[n - 1].set(st[n - 1]);
+    const pushV = Array.from({ length: n }, () => new Float64Array(NC));
+    const callV = Array.from({ length: n }, () => Array.from({ length: n }, () => new Float64Array(NC)));
+    const foldV = Array.from({ length: n }, () => Array.from({ length: n }, () => new Float64Array(NC)));
+    const c = Array.from({ length: n }, () => new Float64Array(NC)), e = Array.from({ length: n }, () => new Float64Array(NC));
+    // f[m] flat: [a*n + p]
+    const f = Array.from({ length: n + 1 }, () => new Float64Array(NC * n));
+    for (let k = n - 2; k >= 0; k--) {
+      for (let m = k + 1; m < n; m++) {
+        const cm = call[k][m];
+        for (let a = 0; a < NC; a++) {
+          let cw = 0, ew = 0; const o = a * NC;
+          for (let b = 0; b < NC; b++) { const w = W[o + b] * cm[b]; if (w) { cw += w; ew += w * EQ[o + b]; } }
+          c[m][a] = cw / wsum[a]; e[m][a] = cw > 0 ? ew / cw : 0.5;
+        }
+      }
+      for (let a = 0; a < NC; a++) for (let p = 0; p < n; p++) f[n][a * n + p] = st[k][p];
+      for (let m = n - 1; m > k; m--) {
+        const wk = win[k][m], lk = lose[k][m], fm = f[m], fn = f[m + 1];
+        for (let a = 0; a < NC; a++) {
+          const cm = c[m][a], em = e[m][a];
+          for (let p = 0; p < n; p++) fm[a * n + p] = cm * (em * wk[p] + (1 - em) * lk[p]) + (1 - cm) * fn[a * n + p];
+        }
+      }
+      const v = node[k], f1 = f[k + 1], pk = push[k];
+      for (let a = 0; a < NC; a++) {
+        pushV[k][a] = f1[a * n + k];
+        const pa = pk[a];
+        for (let p = 0; p < n; p++) v[p] += pr[a] * (pa * f1[a * n + p] + (1 - pa) * node[k + 1][p]);
+      }
+      for (let m = k + 1; m < n; m++) {
+        const lm = lose[k][m][m], wm = win[k][m][m], fn = f[m + 1];
+        for (let b = 0; b < NC; b++) {
+          let q = 0, cv = 0, fv = 0; const o = b * NC;
+          for (let a = 0; a < NC; a++) {
+            const w = W[o + a] * pk[a]; if (!w) continue;
+            const eb = EQ[o + a];
+            q += w; cv += w * (eb * lm + (1 - eb) * wm); fv += w * fn[a * n + m];
+          }
+          if (q > 0) { callV[k][m][b] = cv / q; foldV[k][m][b] = fv / q; }
+        }
+      }
+    }
+    return { node, pushV, callV, foldV };
+  }
+  const rm = (r, i) => { const a = Math.max(r[2 * i], 0), b = Math.max(r[2 * i + 1], 0); return a + b > 0 ? b / (a + b) : 0.5; };
+  function step() {
+    const it = ++S.iters, v = evaluate(S.push, S.call);
+    for (let k = 0; k < n - 1; k++) {
+      const fold = v.node[k + 1][k];
+      for (let a = 0; a < NC; a++) {
+        const s = S.push[k][a], pv = v.pushV[k][a], cur = s * pv + (1 - s) * fold, r = S.rp[k];
+        r[2 * a] = Math.max(r[2 * a] + fold - cur, 0); r[2 * a + 1] = Math.max(r[2 * a + 1] + pv - cur, 0);
+        S.sp[k][2 * a] += it * (1 - s); S.sp[k][2 * a + 1] += it * s;
+      }
+      for (let m = k + 1; m < n; m++) for (let b = 0; b < NC; b++) {
+        const s = S.call[k][m][b], cv = v.callV[k][m][b], fv = v.foldV[k][m][b], cur = s * cv + (1 - s) * fv, r = S.rc[k][m];
+        r[2 * b] = Math.max(r[2 * b] + fv - cur, 0); r[2 * b + 1] = Math.max(r[2 * b + 1] + cv - cur, 0);
+        S.sc[k][m][2 * b] += it * (1 - s); S.sc[k][m][2 * b + 1] += it * s;
+      }
+    }
+    for (let k = 0; k < n; k++) for (let a = 0; a < NC; a++) { S.push[k][a] = rm(S.rp[k], a); for (let m = 0; m < n; m++) S.call[k][m][a] = rm(S.rc[k][m], a); }
+  }
+  function average() {
+    const avg = (s, i) => s[2 * i] + s[2 * i + 1] > 0 ? s[2 * i + 1] / (s[2 * i] + s[2 * i + 1]) : 0;
+    return {
+      push: S.sp.map(s => Float64Array.from({ length: NC }, (_, i) => avg(s, i))),
+      call: S.sc.map(r => r.map(s => Float64Array.from({ length: NC }, (_, i) => avg(s, i)))),
+    };
+  }
+  function exploit(push, call) {
+    const v = evaluate(push, call), gains = [];
+    for (let p = 0; p < n; p++) {
+      const bp = push.map(x => x.slice()), bc = call.map(r => r.map(x => x.slice()));
+      if (p < n - 1) { const fold = v.node[p + 1][p]; for (let a = 0; a < NC; a++) bp[p][a] = v.pushV[p][a] > fold ? 1 : 0; }
+      for (let k = 0; k < p; k++) for (let b = 0; b < NC; b++) bc[k][p][b] = v.callV[k][p][b] > v.foldV[k][p][b] ? 1 : 0;
+      gains.push(evaluate(bp, bc).node[0][p] - v.node[0][p]);
+    }
+    return { gains, v };
+  }
+  function solve(maxIters, targetPct, onProgress) {
+    for (let i = 1; i <= maxIters; i++) {
+      step();
+      if (i % 100 === 0) {
+        const { push, call } = average(); const { gains } = exploit(push, call);
+        const g = Math.max(...gains) * 100;
+        onProgress && onProgress(i, g);
+        if (g < targetPct) break;
+      }
+    }
+    const { push, call } = average(), { gains, v } = exploit(push, call);
+    const pct = s => { let t = 0; for (let a = 0; a < NC; a++) t += s[a] * pr[a]; return t * 100; };
+    return {
+      positions: positionNames(n), spot, iterations: S.iters,
+      push: push.map(x => Array.from(x)), call: call.map(r => r.map(x => Array.from(x))),
+      pushPct: push.map((x, k) => k < n - 1 ? pct(x) : 0),
+      callPct: call.map((r, k) => r.map((x, m) => m > k ? pct(x) : 0)),
+      pushMargin: push.map((_, k) => k < n - 1 ? Array.from(v.pushV[k], x => (x - v.node[k + 1][k]) * 100) : []),
+      callMargin: call.map((r, k) => r.map((_, m) => m > k ? Array.from(v.callV[k][m], (x, b) => (x - v.foldV[k][m][b]) * 100) : [])),
+      evPct: Array.from(v.node[0], x => x * 100),
+      icmNowPct: icmEquity(spot.stacks, normPay(spot)).map(x => x * 100),
+      exploitPct: gains.map(x => x * 100),
+    };
+  }
+  return { solve, evaluate, step };
+}
+if (typeof module !== "undefined") module.exports = { icmEquity, positionNames, decodeTable, makeSolver, posts };
+</script>
+<script>
+(() => {
+const R = "AKQJT98765432";
+const cls = k => { const i = Math.floor(k / 13), j = k % 13, a = R[Math.min(i, j)], b = R[Math.max(i, j)]; return i === j ? a + b : i < j ? a + b + "s" : a + b + "o"; };
+const combos = k => { const i = Math.floor(k / 13), j = k % 13; return i === j ? 6 : i < j ? 4 : 12; };
+const PRESETS = [
+  { id: "sng-bubble", name: "SNG バブル（残り4人・50/30/20）", stacks: [14, 9, 11, 6], payouts: [50, 30, 20], sb: .5, ante: 0, bb_ante: 0 },
+  { id: "sng-3", name: "SNG インマネ3人（50/30/20）", stacks: [15, 10, 5], payouts: [50, 30, 20], sb: .5, ante: 0, bb_ante: 0 },
+  { id: "6max-bubble", name: "6人SNG バブル（残り3人・65/35）", stacks: [10, 7, 13], payouts: [65, 35], sb: .5, ante: 0, bb_ante: 0 },
+  { id: "mtt-ft", name: "MTT ファイナルテーブル9人（BBアンティ）", stacks: [25, 20, 18, 15, 12, 10, 8, 6, 5], payouts: [25, 17, 12.5, 9.5, 7.5, 6, 5, 4, 3.5], sb: .5, ante: 0, bb_ante: 1 },
+  { id: "sat", name: "サテライト（5人中4人通過）", stacks: [12, 9, 7, 15, 4], payouts: [1, 1, 1, 1], sb: .5, ante: 0, bb_ante: 0 },
+  { id: "hu", name: "HU 勝者総取り（チップEVと同じ）", stacks: [10, 10], payouts: [1], sb: .5, ante: 0, bb_ante: 0 },
+];
+const $ = id => document.getElementById(id);
+const coreSrc = $("core-src").textContent;
+// main-thread copy of the core for ICM / bubble factors
+const core = new Function(coreSrc + "; return { icmEquity, positionNames, posts };")();
+let worker = null, tableJson = null, sol = null, chip = null, node = null, view = "icm", selCell = null;
+let spot = null;
+
+function loadPreset(p) {
+  spot = { stacks: p.stacks.slice(), payouts: p.payouts.slice(), sb: p.sb, bb: 1, ante: p.ante, bb_ante: p.bb_ante };
+  renderSetup();
+}
+function renderSetup() {
+  const names = core.positionNames(spot.stacks.length);
+  $("seatrows").innerHTML = spot.stacks.map((s, i) =>
+    `<div class="seatrow"><b>${names[i]}</b><input id="st${i}" type="number" min="0.5" step="0.5" value="${s}" aria-label="${names[i]} のスタック"><span class="score">bb</span></div>`).join("");
+  spot.stacks.forEach((_, i) => $("st" + i).addEventListener("change", e => { spot.stacks[i] = Math.max(.5, +e.target.value || 1); }));
+  $("payouts").value = spot.payouts.join(", ");
+  $("sb").value = spot.sb; $("ante").value = spot.ante; $("bbante").value = spot.bb_ante;
+  $("addP").disabled = spot.stacks.length >= 9; $("rmP").disabled = spot.stacks.length <= 2;
+}
+function readSetup() {
+  spot.stacks = spot.stacks.map((_, i) => Math.max(.5, +$("st" + i).value || 1));
+  const pay = $("payouts").value.split(/[,\s、]+/).map(Number).filter(x => x > 0 || x === 0).filter(x => !isNaN(x));
+  spot.payouts = pay.length ? pay : [1];
+  spot.sb = Math.max(0, +$("sb").value || 0); spot.ante = Math.max(0, +$("ante").value || 0); spot.bb_ante = Math.max(0, +$("bbante").value || 0);
+}
+$("preset").innerHTML = PRESETS.map(p => `<option value="${p.id}">${p.name}</option>`).join("");
+$("preset").addEventListener("change", e => { loadPreset(PRESETS.find(p => p.id === e.target.value)); run(); });
+$("addP").addEventListener("click", () => { readSetup(); spot.stacks.unshift(10); renderSetup(); });
+$("rmP").addEventListener("click", () => { readSetup(); spot.stacks.shift(); renderSetup(); });
+$("solve").addEventListener("click", () => { readSetup(); run(); });
+
+function startWorker() {
+  const src = coreSrc + `
+let T=null;
+onmessage = e => {
+  const d = e.data;
+  if (d.table) { T = decodeTable(d.table); return; }
+  const t0 = Date.now();
+  const icm = makeSolver(T, d.spot).solve(1500, 0.002, (i, g) => postMessage({ progress: "ICM", i, g }));
+  const chipSpot = Object.assign({}, d.spot, { payouts: [1] });
+  const chip = makeSolver(T, chipSpot).solve(1500, 0.002, (i, g) => postMessage({ progress: "チップEV", i, g }));
+  postMessage({ icm, chip, ms: Date.now() - t0 });
+};`;
+  worker = new Worker(URL.createObjectURL(new Blob([src], { type: "text/javascript" })));
+  worker.postMessage({ table: tableJson });
+  worker.onmessage = e => {
+    const d = e.data;
+    if (d.progress) { $("status").textContent = `${d.progress} を計算中… ${d.i}回  搾取度 ${d.g.toFixed(4)}%`; return; }
+    sol = d.icm; chip = d.chip;
+    $("status").textContent = `解けました（${(d.ms / 1000).toFixed(1)}秒、${sol.iterations}回、最大搾取度 ${Math.max(...sol.exploitPct).toFixed(4)}% プール）`;
+    $("solve").disabled = false;
+    const nodes = listNodes();
+    if (!node || !nodes.some(x => x.key === node.key)) node = nodes[0];
+    renderAll(); newQuestion();
+  };
+}
+function run() {
+  if (!worker) return;
+  $("solve").disabled = true; $("status").textContent = "計算中…";
+  worker.postMessage({ spot: JSON.parse(JSON.stringify(spot)) });
+}
+function listNodes() {
+  const n = sol.positions.length, out = [];
+  for (let k = 0; k < n - 1; k++) out.push({ key: "p" + k, k, m: -1, label: `${sol.positions[k]} オープンプッシュ` });
+  for (let k = 0; k < n - 1; k++) for (let m = k + 1; m < n; m++) out.push({ key: `c${k}_${m}`, k, m, label: `${sol.positions[m]} コール vs ${sol.positions[k]}` });
+  return out;
+}
+const freq = (s, nd) => nd.m < 0 ? s.push[nd.k] : s.call[nd.k][nd.m];
+const margin = (s, nd) => nd.m < 0 ? s.pushMargin[nd.k] : s.callMargin[nd.k][nd.m];
+const pctOf = (s, nd) => nd.m < 0 ? s.pushPct[nd.k] : s.callPct[nd.k][nd.m];
+const f2 = x => (x >= 0 ? "+" : "") + x.toFixed(2);
+
+function renderAll() { renderSeats(); renderNodes(); renderGrid(); renderBF(); }
+function renderSeats() {
+  $("seats").innerHTML = sol.positions.map((p, i) => {
+    const d = sol.evPct[i] - sol.icmNowPct[i];
+    return `<div class="seat"><div class="pos"><span>${p}</span><span class="stk">${sol.spot.stacks[i]}bb</span></div>
+      <div class="eq">${sol.icmNowPct[i].toFixed(2)}%</div>
+      <div class="d">→ ${sol.evPct[i].toFixed(2)}% <span class="${d >= 0 ? "up" : "down"}">${f2(d)}</span></div></div>`;
+  }).join("");
+}
+function renderNodes() {
+  const nodes = listNodes();
+  $("nodes").innerHTML = nodes.map(x => `<button class="chip" type="button" data-k="${x.key}" aria-pressed="${x.key === node.key}">${x.label}</button>`).join("");
+  $("nodes").querySelectorAll("button").forEach(b => b.addEventListener("click", () => { node = nodes.find(x => x.key === b.dataset.k); selCell = null; renderNodes(); renderGrid(); }));
+}
+$("vIcm").addEventListener("click", () => { view = "icm"; $("vIcm").setAttribute("aria-pressed", "true"); $("vCmp").setAttribute("aria-pressed", "false"); renderGrid(); });
+$("vCmp").addEventListener("click", () => { view = "cmp"; $("vCmp").setAttribute("aria-pressed", "true"); $("vIcm").setAttribute("aria-pressed", "false"); renderGrid(); });
+
+function renderGrid() {
+  const F = freq(sol, node), C = freq(chip, node);
+  let html = "";
+  for (let k = 0; k < 169; k++) {
+    const f = F[k], c = C[k];
+    const hatch = view === "cmp" && c - f > 0.05 ? `<div class="h" style="height:100%;clip-path:inset(${(1 - c) * 100}% 0 0 0)"></div>` : "";
+    html += `<div class="c${selCell === k ? " sel" : ""}" role="gridcell" tabindex="-1" data-k="${k}" title="${cls(k)}"><div class="f" style="height:${f * 100}%"></div>${hatch}<span>${cls(k)}</span></div>`;
+  }
+  $("grid").innerHTML = html;
+  $("grid").querySelectorAll(".c").forEach(el => el.addEventListener("click", () => { selCell = +el.dataset.k; renderGrid(); }));
+  const act = node.m < 0 ? "プッシュ" : "コール";
+  $("legend").innerHTML = `<span><i class="sw" style="background:var(--tide)"></i>${act}（ICM）</span>` +
+    (view === "cmp" ? `<span><i class="sw" style="background:repeating-linear-gradient(135deg,var(--hatch) 0 3px,transparent 3px 6px)"></i>チップEVなら${act}、ICMでは降りる</span>` : "") +
+    `<span>セルの塗り高さ = 頻度</span>`;
+  renderInfo();
+}
+function renderInfo() {
+  const p = pctOf(sol, node), c = pctOf(chip, node), act = node.m < 0 ? "プッシュ" : "コール";
+  let cell = "";
+  if (selCell != null) {
+    const mg = margin(sol, node)[selCell], mc = margin(chip, node)[selCell];
+    cell = `<div style="margin-top:6px"><h3>${cls(selCell)}</h3>
+      <div class="kv"><span>ICM ${act}頻度</span><span>${(freq(sol, node)[selCell] * 100).toFixed(0)}%</span></div>
+      <div class="kv"><span>${act} − フォールド</span><span class="${mg >= 0 ? "up" : "down"}">${f2(mg)}%</span></div>
+      <div class="kv"><span>チップEVでの頻度</span><span>${(freq(chip, node)[selCell] * 100).toFixed(0)}%</span></div></div>
+      `;
+  } else cell = ``;
+  $("info").innerHTML = `<div><div class="score">${node.label}</div><div class="big">${p.toFixed(1)}%</div></div>
+    <div class="kv"><span>チップEVなら</span><span>${c.toFixed(1)}%</span></div>
+    <div class="kv"><span>チップEVとの差</span><span class="${p - c >= 0 ? "up" : "down"}">${f2(p - c)}pt</span></div>${cell}`;
+}
+function renderBF() {
+  const st = sol.spot.stacks, n = st.length, pay = sol.spot.payouts, tot = pay.reduce((a, b) => a + b, 0), P = pay.map(x => x / tot);
+  const now = core.icmEquity(st, P);
+  let h = `<tr><th>自分 ＼ 相手</th>${sol.positions.map(p => `<th>${p}</th>`).join("")}</tr>`;
+  for (let i = 0; i < n; i++) {
+    h += `<tr><th>${sol.positions[i]}</th>`;
+    for (let j = 0; j < n; j++) {
+      if (i === j) { h += `<td>—</td>`; continue; }
+      const x = Math.min(st[i], st[j]);
+      const w = st.slice(), l = st.slice(); w[i] += x; w[j] -= x; l[i] -= x; l[j] += x;
+      const gain = core.icmEquity(w, P)[i] - now[i], loss = now[i] - core.icmEquity(l, P)[i];
+      const bf = gain > 1e-12 ? loss / gain : Infinity;
+      const t = Math.min(1, Math.max(0, (bf - 1) / 2));
+      const bg = `color-mix(in srgb, var(--gold) ${Math.round(t * 70)}%, transparent)`;
+      h += `<td style="background:${bg}">${isFinite(bf) ? bf.toFixed(2) : "∞"}<br><span class="score">(${isFinite(bf) ? (bf / (bf + 1) * 100).toFixed(0) : 100}%)</span></td>`;
+    }
+    h += "</tr>";
+  }
+  $("bf").innerHTML = h;
+}
+
+// ---- drill ----
+let q = null, score = { n: 0, ok: 0, loss: 0 };
+const SUITS = ["♠", "♥", "♦", "♣"];
+function pickHand() {
+  let r = Math.random() * 1326;
+  for (let k = 0; k < 169; k++) { r -= combos(k); if (r <= 0) return k; }
+  return 168;
+}
+function newQuestion() {
+  const nodes = listNodes();
+  // only nodes that are actually reached: callers face a pusher who pushes something
+  const live = nodes.filter(x => x.m < 0 || sol.pushPct[x.k] > 0.5);
+  for (let tries = 0; tries < 200; tries++) {
+    const nd = live[Math.floor(Math.random() * live.length)], k = pickHand();
+    const mg = margin(sol, nd)[k];
+    if (Math.abs(mg) < 0.002 && tries < 150) continue; // skip pure coin flips most of the time
+    if (nd.m >= 0 && Math.abs(mg) > 3 && tries < 100) continue; // skip trivial
+    q = { nd, k, mg }; break;
+  }
+  const { nd, k } = q, P = sol.positions, st = sol.spot.stacks;
+  const i = Math.floor(k / 13), j = k % 13, s1 = Math.floor(Math.random() * 4);
+  let s2 = i < j ? s1 : (s1 + 1 + Math.floor(Math.random() * 3)) % 4;
+  const card = (r, s) => `<div class="card ${s === 1 || s === 2 ? "red" : ""}">${R[r] === "T" ? "10" : R[r]}<small>${SUITS[s]}</small></div>`;
+  $("qcards").innerHTML = card(Math.min(i, j), s1) + card(Math.max(i, j), s2);
+  const folded = nd.m < 0 ? P.slice(0, nd.k) : P.slice(nd.k + 1, nd.m);
+  const fTxt = folded.length ? `${folded.join("・")} がフォールド。` : "";
+  if (nd.m < 0) $("qtext").innerHTML = `あなたは <b>${P[nd.k]}</b>（${st[nd.k]}bb）。${fTxt}<br>オールインする？`;
+  else $("qtext").innerHTML = `<b>${P[nd.k]}</b>（${st[nd.k]}bb）がオールイン。${fTxt}<br>あなたは <b>${P[nd.m]}</b>（${st[nd.m]}bb）。コールする？`;
+  const [a, b] = nd.m < 0 ? ["オールイン", "フォールド"] : ["コール", "フォールド"];
+  $("qbtns").innerHTML = `<button class="btn" type="button" id="ansY">${a}</button><button class="btn ghost" type="button" id="ansN">${b}</button>`;
+  $("ansY").addEventListener("click", () => answer(true));
+  $("ansN").addEventListener("click", () => answer(false));
+}
+function answer(yes) {
+  const { nd, k, mg } = q, f = freq(sol, nd)[k], fc = freq(chip, nd)[k];
+  const loss = yes ? Math.max(0, -mg) : Math.max(0, mg);
+  const ok = loss < 0.01;
+  score.n++; if (ok) score.ok++; score.loss += loss;
+  const act = nd.m < 0 ? "オールイン" : "コール";
+  const chipNote = Math.abs(f - fc) > 0.5 ? `<br><b>ICMの罠:</b> チップEVなら${fc > f ? act : "フォールド"}が正解のハンドです。` : "";
+  $("verdict").className = "verdict " + (ok ? "ok" : "ng");
+  $("verdict").innerHTML = `<b>${ok ? "正解" : "ミス"}</b> ${cls(k)} の均衡は ${act} ${(f * 100).toFixed(0)}%。<br>
+    ${act} − フォールド = <span class="${mg >= 0 ? "up" : "down"}">${f2(mg)}%</span>（賞金プール比）。EVロス ${loss.toFixed(3)}%。${chipNote}
+    <div style="margin-top:8px"><button class="btn sm" type="button" id="next">次の問題</button></div>`;
+  $("next").addEventListener("click", newQuestion);
+  $("score").textContent = `${score.ok}/${score.n} 正解 ・ 累計EVロス ${score.loss.toFixed(3)}%`;
+}
+
+loadPreset(PRESETS[0]);
+fetch("icm_eq.json").then(r => r.json()).then(j => { tableJson = j; startWorker(); run(); })
+  .catch(() => { $("status").textContent = "⚠ 読み込み失敗"; });
+})();
+</script>
+
+</body></html>

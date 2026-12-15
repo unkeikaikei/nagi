@@ -1,0 +1,276 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NAGI プリフロップ</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@400;700&family=JetBrains+Mono:wght@400;700&display=swap">
+<style>
+/* 潮流表 = tide table. Six seats, one current: who opens, who answers, how the range narrows street by street of the preflop river. */
+:root{
+  --bg:#eef2f6; --panel:#ffffff; --ink:#14203a; --mute:#5d6a85; --line:#d6deea; --empty:#e4e9f1;
+  --felt:#0f5f63; --felt2:#0b4a4d; --tide:#0f8b8d; --sun:#f2a541; --ember:#e0475b;
+  --a-fold:#8a96ad; --a-call:#3fae9f; --a-open:#ec7a4d; --a-raise:#e0475b; --a-ai:#5b2a86;
+  --display:"Dela Gothic One","Zen Kaku Gothic New",system-ui,sans-serif;
+  --body:"Zen Kaku Gothic New",system-ui,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0a1122; --panel:#121b33; --ink:#e7ecf7; --mute:#93a0bd; --line:#24304f; --empty:#18223d;
+  --felt:#0d4e52; --felt2:#083a3d; --tide:#2cc6c0; --sun:#f6b955; --ember:#ff6b7d;
+  --a-fold:#56627d; --a-call:#2fae9f; --a-open:#e8703f; --a-raise:#e64a5e; --a-ai:#8d55c7; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0a1122; --panel:#121b33; --ink:#e7ecf7; --mute:#93a0bd; --line:#24304f; --empty:#18223d;
+  --felt:#0d4e52; --felt2:#083a3d; --tide:#2cc6c0; --sun:#f6b955; --ember:#ff6b7d;
+  --a-fold:#56627d; --a-call:#2fae9f; --a-open:#e8703f; --a-raise:#e64a5e; --a-ai:#8d55c7; color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);line-height:1.6;font-size:14px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1080px;margin:0 auto;padding-block:20px 56px;display:flex;flex-direction:column;gap:16px}
+h1{font-family:var(--display);font-weight:400;font-size:1.7rem;margin:0;letter-spacing:.04em;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+h1 small{font-family:var(--mono);font-size:.72rem;letter-spacing:.2em;color:var(--tide)}
+h2{font-family:var(--display);font-weight:400;font-size:1rem;margin:0}
+.lede{margin:0;color:var(--mute);font-size:.92rem;max-width:68ch}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px;min-width:0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.note{font-size:.78rem;color:var(--mute)}
+.chip{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:99px;padding:5px 14px;font:inherit;font-size:.82rem;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip:focus-visible,.act:focus-visible,.rfi:focus-visible,.cell:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+select{font:inherit;font-size:.85rem;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:5px 8px}
+/* RFI strip */
+.rfis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.rfi{border:1px solid var(--line);background:var(--bg);border-radius:14px;padding:8px;cursor:pointer;display:flex;flex-direction:column;gap:6px;font:inherit;color:inherit;text-align:left;min-width:0}
+.rfi[aria-current="true"]{border-color:var(--tide);box-shadow:0 0 0 1px var(--tide)}
+.rfi .hd{display:flex;justify-content:space-between;align-items:baseline;gap:4px}
+.rfi b{font-family:var(--display);font-weight:400;font-size:.95rem}
+.rfi .pct{font-family:var(--mono);font-size:.8rem;color:var(--tide)}
+.mg{display:grid;grid-template-columns:repeat(13,1fr);gap:1px;aspect-ratio:1}
+.mg i{display:block;border-radius:1px;background:var(--empty)}
+@media (max-width:700px){.rfis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* main */
+.main{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:860px){.main{grid-template-columns:minmax(0,1fr)}}
+.side{display:flex;flex-direction:column;gap:12px}
+svg.table{width:100%;height:auto;display:block}
+.seat-lbl{font-family:var(--mono);font-weight:700;font-size:13px}
+.seat-amt{font-family:var(--mono);font-size:11px}
+.crumbs{display:flex;flex-wrap:wrap;gap:4px;font-family:var(--mono);font-size:.72rem}
+.crumbs button{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:99px;padding:2px 9px;font:inherit;cursor:pointer}
+.crumbs button.fold{opacity:.55}
+.acts{display:flex;flex-direction:column;gap:6px}
+.act{display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:8px;align-items:center;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:8px 10px;font:inherit;cursor:pointer;text-align:left}
+.act:disabled{cursor:default;opacity:.6}
+.act .sw{width:12px;height:12px;border-radius:3px}
+.act .f{font-family:var(--mono);font-size:.82rem}
+.act .bar{grid-column:1/-1;height:6px;border-radius:3px;background:var(--empty);overflow:hidden}
+.act .bar i{display:block;height:100%}
+.who{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.who .pos{font-family:var(--display);font-size:1.4rem;color:var(--tide)}
+.who .ctx{font-size:.82rem;color:var(--mute)}
+.grid{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:2px;user-select:none}
+.cell{position:relative;aspect-ratio:1;border-radius:4px;border:0;padding:0;cursor:pointer;font-family:var(--mono);font-size:clamp(.5rem,1.25vw,.72rem);font-weight:700;color:#fff;display:flex;align-items:flex-start;justify-content:flex-start;overflow:hidden}
+.cell span{position:relative;padding:2px 3px;text-shadow:0 1px 2px rgba(0,0,0,.55);line-height:1}
+.cell.dead span{color:var(--mute);text-shadow:none;font-weight:400}
+.cell.sel{outline:2px solid var(--sun);outline-offset:1px;z-index:1}
+.sum{display:flex;height:18px;border-radius:9px;overflow:hidden;background:var(--empty)}
+.sum i{display:block;height:100%}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:.78rem}
+.legend span{display:inline-flex;gap:5px;align-items:center}
+.legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.detail{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;font-size:.82rem;align-items:center}
+.detail .bar{height:8px;border-radius:4px;background:var(--empty);overflow:hidden}.detail .bar i{display:block;height:100%}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.end{border:1px dashed var(--line);border-radius:12px;padding:10px;font-size:.85rem}
+.spots{display:flex;flex-direction:column;gap:8px}
+</style></head><body>
+<div class="wrap">
+  <header>
+    <h1>プリフロップ <small>6-MAX · 100BB</small></h1>
+  </header>
+
+  <div class="panel row" style="justify-content:space-between">
+    <div class="row" role="group" aria-label="レーキ">
+      <span class="note">レーキ</span>
+      <button class="chip" data-k="r0" aria-pressed="true">なし</button>
+      <button class="chip" data-k="nl50" aria-pressed="false">NL50 (5%・上限4bb)</button>
+      <button class="chip" data-k="nl500" aria-pressed="false">NL500 (4%・上限1bb)</button>
+    </div>
+    <span class="note num" id="meta">読み込み中…</span>
+  </div>
+
+  <section class="panel" style="display:flex;flex-direction:column;gap:10px">
+    <div class="row" style="justify-content:space-between"><h2>オープン</h2></div>
+    <div class="rfis" id="rfis"></div>
+  </section>
+
+  <div class="main">
+    <div class="side">
+      <div class="panel">
+        <svg class="table" id="tbl" viewBox="0 0 340 220" role="img" aria-label="テーブル"></svg>
+        <div class="crumbs" id="crumbs"></div>
+      </div>
+      <div class="panel spots">
+        <h2>ジャンプ</h2>
+        <div class="row">
+          <select id="sp-kind" aria-label="種類">
+            <option value="vsopen">オープンに対して</option>
+            <option value="vs3">3ベットされたら</option>
+          </select>
+        </div>
+        <div class="row">
+          <label class="note">オープン <select id="sp-op"></select></label>
+          <label class="note" id="sp-herol">応じる人 <select id="sp-hero"></select></label>
+          <button class="chip" id="sp-go">表示</button>
+        </div>
+        <div class="note" id="sp-msg"></div>
+      </div>
+    </div>
+
+    <div class="panel" style="display:flex;flex-direction:column;gap:12px">
+      <div class="who"><span class="pos" id="who">UTG</span><span class="ctx" id="ctx"></span></div>
+      <div class="acts" id="acts"></div>
+      <div class="sum" id="sum"></div>
+      <div class="legend" id="legend"></div>
+      <div class="grid" id="grid" role="grid" aria-label="ハンド表"></div>
+      <div class="detail" id="detail"></div>
+    </div>
+  </div>
+</div>
+<script>
+const POS=["UTG","HJ","CO","BTN","SB","BB"];
+const STACK=100;
+let D=null,KEY="r0",stack=[0],selH=null;
+const cache={};
+function cssv(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim()}
+function color(l){if(l==="Fold")return cssv("--a-fold");if(l==="Call")return cssv("--a-call");if(l==="All-in")return cssv("--a-ai");if(l.startsWith("Open"))return cssv("--a-open");return cssv("--a-raise")}
+function jp(l){if(l==="Fold")return"フォールド";if(l==="Call")return"コール";if(l==="All-in")return"オールイン";const x=l.split(" ")[1];return(l.startsWith("Open")?"オープン ":"レイズ ")+x+"bb"}
+function short(l){if(l==="Fold")return"F";if(l==="Call")return"C";if(l==="All-in")return"AI";return l.split(" ")[1]}
+async function load(k){
+  if(!cache[k]){document.getElementById("meta").textContent="読み込み中…";const r=await fetch(`six_${k}.json`);cache[k]=await r.json()}
+  D=cache[k];KEY=k;
+  document.getElementById("meta").textContent=`${D.nodes.length} スポット · 収束 ${D.nashconv!=null?D.nashconv.toFixed(1)+" mbb":"—"}`;
+  drawRfi();
+  // keep the same line if possible
+  const labels=pathLabels();stack=[0];for(const l of labels){const n=D.nodes[stack[stack.length-1]];const a=n.a.indexOf(l);if(a<0||n.ch[a]<0)break;stack.push(n.ch[a])}
+  render();
+}
+function pathLabels(){if(!D)return[];const out=[];for(let i=1;i<stack.length;i++){const n=D.nodes[stack[i-1]];out.push(n.a[n.ch.indexOf(stack[i])])}return out}
+function node(){return D.nodes[stack[stack.length-1]]}
+function freq(n,a,h){return n.s[a*169+h]/100}
+// RFI strip: first-in node for each of UTG..SB
+function firstIn(p){let id=0;for(let k=0;k<p;k++){const n=D.nodes[id];id=n.ch[n.a.indexOf("Fold")];if(id==null||id<0)return -1}return id}
+function drawRfi(){
+  const box=document.getElementById("rfis");box.innerHTML="";
+  for(let p=0;p<5;p++){
+    const id=firstIn(p);if(id<0)continue;const n=D.nodes[id];
+    const oi=n.a.findIndex(x=>x!=="Fold");
+    const b=document.createElement("button");b.className="rfi";b.dataset.id=id;
+    b.innerHTML=`<div class="hd"><b>${POS[p]}</b><span class="pct">${(n.sum[oi]*100).toFixed(1)}%</span></div><div class="mg">${Array.from({length:169},(_,h)=>{const f=freq(n,oi,h);return`<i style="background:${f>0.02?`color-mix(in srgb, ${color(n.a[oi])} ${Math.round(25+75*f)}%, var(--empty))`:"var(--empty)"}"></i>`}).join("")}</div>`;
+    b.addEventListener("click",()=>{stack=[0];for(let k=0;k<p;k++){const m=D.nodes[stack[stack.length-1]];stack.push(m.ch[m.a.indexOf("Fold")])}selH=null;render()});
+    box.appendChild(b);
+  }
+}
+function contribs(){
+  const c=[0,0,0,0,.5,1],folded=new Set(),acted={};
+  for(let i=1;i<stack.length;i++){const n=D.nodes[stack[i-1]];const l=n.a[n.ch.indexOf(stack[i])];const p=n.p;acted[p]=l;
+    if(l==="Fold")folded.add(p);else if(l==="Call")c[p]=Math.min(Math.max(...c),STACK);else if(l==="All-in")c[p]=STACK;else c[p]=+l.split(" ")[1]}
+  return{c,folded,acted};
+}
+function drawTable(){
+  const {c,folded,acted}=contribs();const n=node();
+  const cx=170,cy=110,rx=120,ry=68;
+  const ang=[200,250,290,340,40,140];// UTG..BB around the oval
+  let s=`<defs><radialGradient id="fg" cx="50%" cy="45%" r="65%"><stop offset="0" stop-color="${cssv("--felt")}"/><stop offset="1" stop-color="${cssv("--felt2")}"/></radialGradient></defs>`;
+  s+=`<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="url(#fg)" stroke="${cssv("--line")}" stroke-width="6"/>`;
+  const pot=c.reduce((a,b)=>a+b,0);
+  s+=`<text x="${cx}" y="${cy-4}" text-anchor="middle" fill="#fff" class="seat-lbl">POT ${+pot.toFixed(1)}bb</text>`;
+  s+=`<text x="${cx}" y="${cy+14}" text-anchor="middle" fill="#fff" opacity=".75" class="seat-amt">${n?`${POS[n.p]} の番`:""}</text>`;
+  for(let p=0;p<6;p++){
+    const t=ang[p]*Math.PI/180,x=cx+(rx+8)*Math.cos(t),y=cy+(ry+14)*Math.sin(t);
+    const cur=n&&n.p===p,f=folded.has(p);
+    const fill=cur?cssv("--sun"):f?cssv("--empty"):cssv("--panel");
+    s+=`<g opacity="${f?.5:1}"><rect x="${x-30}" y="${y-17}" width="60" height="34" rx="12" fill="${fill}" stroke="${cur?cssv("--sun"):cssv("--line")}" stroke-width="2"/>`;
+    s+=`<text x="${x}" y="${y-2}" text-anchor="middle" fill="${cur?"#14203a":cssv("--ink")}" class="seat-lbl">${POS[p]}</text>`;
+    const a=acted[p];const lab=f?"fold":c[p]>0?`${+c[p].toFixed(1)}bb`:"";
+    s+=`<text x="${x}" y="${y+12}" text-anchor="middle" fill="${cur?"#14203a":cssv("--mute")}" class="seat-amt">${lab}</text></g>`;
+    if(c[p]>0&&!f){const ix=cx+(rx-34)*Math.cos(t),iy=cy+(ry-24)*Math.sin(t);s+=`<circle cx="${ix}" cy="${iy}" r="7" fill="${a&&a!=="Call"&&a!=="Fold"?color(a):cssv("--sun")}" stroke="#fff" stroke-width="1.5"/>`}
+  }
+  document.getElementById("tbl").innerHTML=s;
+}
+function drawCrumbs(){
+  const box=document.getElementById("crumbs");box.innerHTML="";
+  const root=document.createElement("button");root.textContent="⟲ 最初から";root.onclick=()=>{stack=[0];render()};box.appendChild(root);
+  for(let i=1;i<stack.length;i++){const n=D.nodes[stack[i-1]];const l=n.a[n.ch.indexOf(stack[i])];
+    const b=document.createElement("button");b.textContent=`${POS[n.p]} ${short(l)}`;if(l==="Fold")b.className="fold";
+    b.onclick=()=>{stack=stack.slice(0,i+1);render()};box.appendChild(b)}
+}
+function render(){
+  if(!D)return;
+  drawTable();drawCrumbs();
+  document.querySelectorAll(".rfi").forEach(b=>b.setAttribute("aria-current",String(stack[stack.length-1]===+b.dataset.id)));
+  const n=node();
+  document.getElementById("who").textContent=POS[n.p];
+  document.getElementById("ctx").textContent=n.call>0?`コールに ${+n.call.toFixed(1)}bb · ポット ${+n.pot.toFixed(1)}bb`:`最初に入る · ポット ${+n.pot.toFixed(1)}bb`;
+  const acts=document.getElementById("acts");acts.innerHTML="";
+  n.a.forEach((l,a)=>{const b=document.createElement("button");b.className="act";const ch=n.ch[a];
+    b.innerHTML=`<span class="sw" style="background:${color(l)}"></span><span>${jp(l)}${ch===-1?` <span class="note">→ ハンド終了</span>`:ch===-2?' <span class="note">（まれなライン）</span>':""}</span><span class="f num">${(n.sum[a]*100).toFixed(1)}%</span><span class="bar"><i style="width:${n.sum[a]*100}%;background:${color(l)}"></i></span>`;
+    if(ch<0)b.disabled=true;else b.onclick=()=>{stack.push(ch);selH=null;render()};
+    acts.appendChild(b)});
+  if(n.ch.every(c=>c<0)){}
+  document.getElementById("sum").innerHTML=n.a.map((l,a)=>`<i style="width:${n.sum[a]*100}%;background:${color(l)}" title="${jp(l)} ${(n.sum[a]*100).toFixed(1)}%"></i>`).join("");
+  document.getElementById("legend").innerHTML=n.a.map((l,a)=>`<span><i style="background:${color(l)}"></i>${jp(l)} <b class="num">${(n.sum[a]*100).toFixed(1)}%</b></span>`).join("");
+  const g=document.getElementById("grid");
+  if(!g.children.length){for(let h=0;h<169;h++){const c=document.createElement("button");c.className="cell";c.dataset.h=h;c.innerHTML=`<span>${D.classes[h]}</span>`;
+    c.addEventListener("mouseenter",()=>{selH=h;detail()});c.addEventListener("focus",()=>{selH=h;detail()});c.addEventListener("click",()=>{selH=h;detail()});g.appendChild(c)}}
+  const cols=n.a.map(color),emp=cssv("--empty");
+  for(let h=0;h<169;h++){
+    const el=g.children[h];const w=n.w[h]/100;
+    if(w<0.005){el.style.background=emp;el.classList.add("dead");continue}
+    el.classList.remove("dead");
+    let acc=0,stops=[];n.a.forEach((l,a)=>{const f=freq(n,a,h)*100;if(f<=0)return;stops.push(`${cols[a]} ${acc}% ${acc+f}%`);acc+=f});
+    const top=Math.round((1-w)*100);
+    el.style.background=`linear-gradient(to bottom, ${emp} ${top}%, transparent ${top}%), linear-gradient(to right, ${stops.join(",")})`;
+  }
+  detail();
+}
+function detail(){
+  const g=document.getElementById("grid");[...g.children].forEach(c=>c.classList.toggle("sel",+c.dataset.h===selH));
+  const box=document.getElementById("detail");const n=node();
+  if(selH==null){box.innerHTML=``;return}
+  const h=selH,w=n.w[h];
+  let s=`<b style="grid-column:1/-1;font-family:var(--mono)">${D.classes[h]} <span class="note">残り ${w}%</span></b>`;
+  n.a.forEach((l,a)=>{const f=freq(n,a,h);s+=`<span>${jp(l)}</span><span class="bar"><i style="width:${f*100}%;background:${color(l)}"></i></span><span class="num">${(f*100).toFixed(0)}%</span>`});
+  box.innerHTML=s;
+}
+// spot jump
+function walkTo(steps){// steps: [[pos,labelPredicate]...]; fold everyone else in between
+  let st=[0];
+  for(const [p,pred] of steps){
+    while(true){const n=D.nodes[st[st.length-1]];if(!n)return null;
+      if(n.p===p){const a=n.a.findIndex(pred);if(a<0||n.ch[a]<0)return null;st.push(n.ch[a]);break}
+      const f=n.a.indexOf("Fold");if(f<0||n.ch[f]<0)return null;st.push(n.ch[f])}
+  }
+  return st;
+}
+function untilPlayer(st,p){while(true){const n=D.nodes[st[st.length-1]];if(!n)return null;if(n.p===p)return st;const f=n.a.indexOf("Fold");if(f<0||n.ch[f]<0)return null;st.push(n.ch[f])}}
+function fillSpot(){
+  const op=document.getElementById("sp-op"),hero=document.getElementById("sp-hero");
+  const ov=+op.value||0;op.innerHTML=POS.slice(0,5).map((p,i)=>`<option value="${i}">${p}</option>`).join("");op.value=Math.min(ov,4);
+  const o=+op.value,hv=+hero.value;hero.innerHTML=POS.map((p,i)=>i>o?`<option value="${i}">${p}</option>`:"").join("");
+  if(hv>o)hero.value=hv;else hero.value=5;
+  document.getElementById("sp-herol").firstChild.textContent=document.getElementById("sp-kind").value==="vs3"?"3ベットする人 ":"応じる人 ";
+}
+document.getElementById("sp-op").addEventListener("change",fillSpot);
+document.getElementById("sp-kind").addEventListener("change",fillSpot);
+document.getElementById("sp-go").addEventListener("click",()=>{
+  const k=document.getElementById("sp-kind").value,o=+document.getElementById("sp-op").value,h=+document.getElementById("sp-hero").value;
+  const isOpen=l=>l.startsWith("Open"),isRaise=l=>l.startsWith("Raise")||l==="All-in";
+  let st=k==="vsopen"?walkTo([[o,isOpen]]):walkTo([[o,isOpen],[h,isRaise]]);
+  if(st)st=untilPlayer(st,k==="vsopen"?h:o);
+  const msg=document.getElementById("sp-msg");
+  if(!st){msg.textContent="— 未収録のライン";return}
+  msg.textContent="";stack=st;selH=null;render();
+});
+document.querySelectorAll(".chip[data-k]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".chip[data-k]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));load(b.dataset.k)}));
+fillSpot();
+load("r0").catch(e=>{document.getElementById("meta").textContent="読み込みに失敗しました: "+e});
+</script>
+</body></html>
