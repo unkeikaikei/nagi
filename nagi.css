@@ -1,0 +1,55 @@
+/* NAGI shared theme — loaded last by every page so the whole app reads as one product.
+   Dark, flat, hairline borders, one type family, one action palette. */
+html:root:root:root{
+  --bg:#080c13; --panel:#0f151f; --panel2:#141c28; --ink:#e8edf4; --mute:#8390a4; --line:#1d2633; --line2:#283344;
+  --tide:#3fd0c3; --deep:#06101a; --sun:#f2b44e; --ember:#f06a74; --good:#45c98a; --foam:#0f2a2c;
+  --felt:#10232b; --felt2:#0b161d;
+  --cardbg:#f4f6fa; --cardink:#121a28; --cardred:#d83a4e;
+  --a-fold:#44506a; --a-check:#2c9d7f; --a-call:#3bbf8e; --a-limp:#4f93bf;
+  --a-s:#f2b44e; --a-m:#ef7d45; --a-b:#e0475e; --a-ai:#9a2f6c;
+  --a-open:#ef7d45; --a-raise:#e0475e;
+  --cellink:#f2f5fa; --empty:#151c27; --cell-empty:#151c27; --cell:#151c27;
+  /* migiwa names */
+  --tide-soft:#10302f; --gold:#f2b44e; --gold-soft:#2e2615; --bad:#f06a74; --hatch:rgba(242,180,78,.55);
+  --display:"Zen Kaku Gothic New",system-ui,sans-serif;
+  --body:"Zen Kaku Gothic New",system-ui,-apple-system,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,monospace;
+  --f-disp:var(--display); --f-body:var(--body); --f-mono:var(--mono);
+  color-scheme:dark;
+}
+html:root:root body{background:var(--bg);-webkit-font-smoothing:antialiased;font-feature-settings:"palt"}
+
+/* type: one family, real weights, quiet tracking */
+h1,h2,h3,.who,.pickhead b,.solving b,.endcard b{font-family:var(--display)!important;font-weight:700!important;letter-spacing:.02em!important}
+h1{font-size:1.25rem!important}
+h2{font-size:.95rem!important}
+h1 small,.eyebrow{font-size:.66rem!important;letter-spacing:.18em!important;color:var(--mute)!important;font-weight:400}
+
+/* surfaces: flat panels, hairlines, tighter radii */
+.panel,.kpi,.stage,.ftile,.duel>div,.box,.card-panel,section.panel,.stat,.cfg,details.cfg{border-radius:12px!important;border-color:var(--line)!important;box-shadow:none!important}
+.panel{background:var(--panel)!important}
+.act,.tc,.dk,.lkbtn,.seg button,.flops button{border-color:var(--line2)!important}
+.act{background:var(--panel2)!important;border-radius:10px!important}
+.act:hover:not([disabled]){border-color:var(--tide)!important}
+
+/* pills / segmented buttons: thin outline, solid when active */
+.pill{border-color:var(--line2)!important;color:var(--ink)!important}
+.pill:hover{border-color:var(--tide)!important}
+.seg button[aria-pressed="true"]{background:var(--ink)!important;border-color:var(--ink)!important;color:var(--bg)!important}
+
+/* felt table: calm, no inset ring */
+.shore{background:linear-gradient(180deg,var(--felt),var(--felt2))!important;border:1px solid var(--line)!important;border-radius:14px!important;box-shadow:none!important}
+.card{box-shadow:0 1px 0 rgba(0,0,0,.35)!important;border-radius:6px!important}
+
+/* hand grid cells: crisp squares */
+#grid{gap:1px!important}
+#grid .c,#grid .cell,.grid .cell,.cell{border-radius:2px!important}
+
+/* scrollbars */
+*{scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
+::selection{background:rgba(63,208,195,.3)}
+
+/* page chrome that only labelled removed icons */
+.streets{display:none!important}
+
+.cell:not(.on) .lab{color:var(--mute)}

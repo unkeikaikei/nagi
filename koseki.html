@@ -1,6 +1,6 @@
 <!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>NAGI ハンド履歴</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@400;700&family=JetBrains+Mono:wght@400;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&family=JetBrains+Mono:wght@400;700&display=swap">
 <style>
 /* 航跡 = the wake a boat leaves: paste your hand histories, and every decision is laid out as a trail of dots — green where you sailed with the tide, red where you fought it. */
 :root{
@@ -70,7 +70,8 @@ textarea{width:100%;min-height:150px;border:1px solid var(--line);border-radius:
 .prog{height:8px;border-radius:4px;background:var(--line);overflow:hidden}.prog i{display:block;height:100%;background:var(--tide);width:0}
 .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:.74rem;color:var(--mute)}
 .legend span{display:inline-flex;gap:5px;align-items:center}.legend i{width:10px;height:10px;border-radius:50%;display:inline-block}
-</style></head><body>
+</style>
+<link rel="stylesheet" href="nagi.css"></head><body>
 <div class="wrap">
   <header>
     <h1>ハンド履歴</h1>
@@ -81,8 +82,8 @@ textarea{width:100%;min-height:150px;border:1px solid var(--line);border-radius:
     <textarea id="hh" placeholder="PokerStars hand history" aria-label="ハンド履歴"></textarea>
     <div class="row" style="margin-top:8px">
       <button class="btn go" id="run">▶ 解析</button>
-      <label class="btn" for="file">📁 ファイル</label><input type="file" id="file" accept=".txt,text/plain" multiple hidden>
-      <button class="btn" id="sample">🧪 サンプル</button>
+      <label class="btn" for="file">ファイル</label><input type="file" id="file" accept=".txt,text/plain" multiple hidden>
+      <button class="btn" id="sample">サンプル</button>
       <span class="note" id="status"></span>
     </div>
     <p class="note" style="margin:8px 0 0">HU · 100BB</p>
@@ -348,7 +349,7 @@ function renderDetail(){
       ${h.board.length?`<div><div class="lbl">ボード</div><div class="cards">${h.board.map(cardEl).join("")}</div></div>`:""}</div>
     ${r.decs.map(decHTML).join("")}
     ${r.note?`<p class="note">${r.note}</p>`:""}
-    ${r.turnable&&!r.turnDone?`<div class="dec"><div class="row"><button class="btn go" id="tgo">▶ ターン・リバーも採点</button><span class="note">⏱ 数十秒</span></div><div class="prog" id="tprog" hidden><i></i></div><span class="note" id="tmeta"></span></div>`:""}
+    ${r.turnable&&!r.turnDone?`<div class="dec"><div class="row"><button class="btn go" id="tgo">▶ ターン・リバーも採点</button><span class="note">数十秒</span></div><div class="prog" id="tprog" hidden><i></i></div><span class="note" id="tmeta"></span></div>`:""}
     ${r.turnErr?`<p class="note">ターンの計算に失敗しました：${r.turnErr}</p>`:""}`;
   const b=$("tgo");if(b)b.onclick=async()=>{b.disabled=true;$("tprog").hidden=false;$("tmeta").textContent="準備中…";
     try{await initPool();const decs=await analyseTurn(r,(i,ex)=>{const p=Math.max(4,Math.min(100,100*Math.log(30/Math.max(ex,0.5))/Math.log(60)));const el=$("tprog");if(el)el.firstChild.style.width=p+"%";const m=$("tmeta");if(m)m.textContent=`反復 ${i}回 ・ 誤差 ${ex.toFixed(2)}% ポット`});

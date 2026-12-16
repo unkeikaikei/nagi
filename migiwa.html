@@ -1,8 +1,9 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
+<link rel="stylesheet" href="nagi.css"></head><body>
 <title>NAGI ICM</title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@700;800&family=IBM+Plex+Sans+JP:wght@400;500;700&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&family=JetBrains+Mono:wght@400;700&display=swap">
 <style>
 /* Layout: left = 卓の設定 (stacks, payouts), right = 結果 (seats strip, 13x13 range, bubble-factor map, drill). Stacks to one column on phones. */
 :root{
@@ -62,7 +63,7 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid 
 @media (max-width:640px){.rangebox{grid-template-columns:minmax(0,1fr)}}
 .grid{display:grid;grid-template-columns:repeat(13,1fr);gap:2px;max-width:560px;width:100%}
 .c{aspect-ratio:1;max-width:100%;border-radius:3px;background:var(--cell);position:relative;overflow:hidden;font-family:var(--f-mono);font-size:clamp(7px,1.25vw,11px);display:flex;align-items:flex-start;justify-content:flex-start;padding:2px 3px;cursor:pointer;color:var(--ink)}
-.c .f{position:absolute;left:0;right:0;bottom:0;background:var(--tide);opacity:.85}
+.c .f{position:absolute;left:0;top:0;bottom:0;background:var(--tide);opacity:.9}
 .c .h{position:absolute;inset:0;background:repeating-linear-gradient(135deg,var(--hatch) 0 3px,transparent 3px 6px)}
 .c span{position:relative;z-index:1}
 .c.sel{outline:2px solid var(--gold);outline-offset:-2px}
@@ -86,12 +87,11 @@ th{font-family:var(--f-body);font-weight:700;background:var(--bg)}
 .verdict{border-radius:8px;padding:10px 12px;background:var(--bg);border:1px solid var(--line);font-size:13px}
 .verdict.ok{border-color:var(--good)} .verdict.ng{border-color:var(--bad)}
 .score{font-family:var(--f-mono);font-size:12px;color:var(--mute)}
-@media (prefers-reduced-motion:no-preference){.c .f{transition:height .25s ease}}
+@media (prefers-reduced-motion:no-preference){.c .f{transition:width .25s ease}}
 </style>
 
 <div class="wrap">
   <header>
-    <div class="mark" aria-hidden="true">🏆</div>
     <div>
       <h1>ICM</h1>
     </div>
@@ -457,15 +457,15 @@ function renderGrid() {
   let html = "";
   for (let k = 0; k < 169; k++) {
     const f = F[k], c = C[k];
-    const hatch = view === "cmp" && c - f > 0.05 ? `<div class="h" style="height:100%;clip-path:inset(${(1 - c) * 100}% 0 0 0)"></div>` : "";
-    html += `<div class="c${selCell === k ? " sel" : ""}" role="gridcell" tabindex="-1" data-k="${k}" title="${cls(k)}"><div class="f" style="height:${f * 100}%"></div>${hatch}<span>${cls(k)}</span></div>`;
+    const hatch = view === "cmp" && c - f > 0.05 ? `<div class="h" style="width:100%;clip-path:inset(0 ${(1 - c) * 100}% 0 0)"></div>` : "";
+    html += `<div class="c${selCell === k ? " sel" : ""}" role="gridcell" tabindex="-1" data-k="${k}" title="${cls(k)}"><div class="f" style="width:${f * 100}%"></div>${hatch}<span>${cls(k)}</span></div>`;
   }
   $("grid").innerHTML = html;
   $("grid").querySelectorAll(".c").forEach(el => el.addEventListener("click", () => { selCell = +el.dataset.k; renderGrid(); }));
   const act = node.m < 0 ? "プッシュ" : "コール";
   $("legend").innerHTML = `<span><i class="sw" style="background:var(--tide)"></i>${act}（ICM）</span>` +
     (view === "cmp" ? `<span><i class="sw" style="background:repeating-linear-gradient(135deg,var(--hatch) 0 3px,transparent 3px 6px)"></i>チップEVなら${act}、ICMでは降りる</span>` : "") +
-    `<span>セルの塗り高さ = 頻度</span>`;
+    `<span>セルの塗り幅 = 頻度</span>`;
   renderInfo();
 }
 function renderInfo() {

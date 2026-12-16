@@ -1,7 +1,8 @@
 <!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>:root{box-sizing:border-box}body{margin:0;font:14px system-ui,-apple-system,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
+<link rel="stylesheet" href="nagi.css">
 <title>NAGI ドリル</title>
 
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@400;700&family=JetBrains+Mono:wght@400;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&family=JetBrains+Mono:wght@400;700&display=swap">
 <style>
 /* layout: 一画面のゲーム台。上にスコア帯、中央にフェルト卓、下に回答ボタンと採点 */
 :root{
@@ -107,7 +108,7 @@ h1{font-family:var(--display);font-weight:400;font-size:1.6rem;margin:0;letter-s
   </div>
   <div class="xp"><i id="xpbar" style="width:0%"></i></div>
   <div class="rakesel" id="rakesel" role="group" aria-label="レーキの条件">
-    <b>💸</b>
+    <b class="mute">レーキ</b>
     <button data-k="r0" aria-pressed="true">なし</button>
     <button data-k="r5c1">5%・上限1bb</button>
     <button data-k="r5c3">5%・上限3bb</button>
@@ -122,7 +123,7 @@ h1{font-family:var(--display);font-weight:400;font-size:1.6rem;margin:0;letter-s
     <button data-m="turn" id="mturn">ターン</button>
     <button data-m="hu">HUプリフロップ</button>
     <button data-m="pf">プッシュ/フォールド</button>
-    <button data-m="mes">🎯 搾取</button>
+    <button data-m="mes">搾取</button>
     <button data-m="weak">弱点モード</button>
   </div>
 
@@ -159,8 +160,8 @@ h1{font-family:var(--display);font-weight:400;font-size:1.6rem;margin:0;letter-s
 <script>
 const SUIT={s:"♠",h:"♥",d:"♦",c:"♣"};
 const R="AKQJT98765432";
-const COLORS={Check:"#4f8a8b",Call:"#2f9e5b",Limp:"#2f9e5b",Fold:"#6b7a99","All-in":"#8e1c3f",Push:"#ef6a32"};
-function acol(a){ if(COLORS[a]) return COLORS[a]; if(a.startsWith("All-in")) return "#8e1c3f"; if(a.startsWith("Raise")) return "#d9434f"; if(a.startsWith("Bet")) return parseFloat(a.slice(4))<3?"#f2a541":"#ef6a32"; return "#777"; }
+const COLORS={Check:"var(--a-check)",Call:"var(--a-call)",Limp:"var(--a-limp)",Fold:"var(--a-fold)","All-in":"var(--a-ai)",Push:"var(--a-m)"};
+function acol(a){ if(COLORS[a]) return COLORS[a]; if(a.startsWith("All-in")) return "var(--a-ai)"; if(a.startsWith("Raise")) return "var(--a-b)"; if(a.startsWith("Bet")) return parseFloat(a.slice(4))<3?"var(--a-s)":"var(--a-m)"; return "var(--a-fold)"; }
 function ajp(a){ return a.replace("Check","チェック").replace("Call","コール").replace("Fold","フォールド").replace("All-in","オールイン").replace("Raise","レイズ").replace("Bet","ベット").replace("Limp","リンプ").replace("Push","オールイン"); }
 const $=id=>document.getElementById(id);
 let PRE=null, FLOP=null, TURN=null, mode="mix", Q=null, answered=false;
@@ -237,8 +238,8 @@ function buildMesQ(){
   const gtoP=(bb?PRE.pf.call:PRE.pf.push)[k][i]/100, best=ev[1]>ev[0]?1:0;
   const desc=bb?(t>0?`かなり広くオールインしてくる相手（普段の${Math.round((1+t)*100)}%の手数）`:`かなり固く、強い手でしかオールインしない相手（普段の${Math.round((1+t)*100)}%の手数）`)
                :(t>0?`コールしすぎる相手（普段の${Math.round((1+t)*100)}%の手数でコール）`:`降りすぎる相手（普段の${Math.round((1+t)*100)}%の手数しかコールしない）`);
-  return {cat:"mes",kind:"mes",spot:`🎯 搾取 · プッシュ/フォールド · ${st}bb · ${RK.label}`,board:[],pot:"",
-    text:(bb?`SB がオールイン(${st}bb)。あなたはBB。`:`有効スタック${st}bb。あなたはSB。`)+`相手：${desc} → 🎯 最も儲かるのは？`,
+  return {cat:"mes",kind:"mes",spot:`搾取 · プッシュ/フォールド · ${st}bb · ${RK.label}`,board:[],pot:"",
+    text:(bb?`SB がオールイン(${st}bb)。あなたはBB。`:`有効スタック${st}bb。あなたはSB。`)+`相手：${desc} → 最も儲かるのは？`,
     hand:concreteHand(i),cls:className(i),actions:bb?["Fold","Call"]:["Fold","Push"],strat:best?[0,1]:[1,0],ev,gto:gtoP};
 }
 function catScore(c){ const x=S.cat[c]; if(!x||x.n<3) return 0.5; return 1 - x.ok/x.n + Math.min(0.5, x.loss/x.n); }
@@ -282,7 +283,7 @@ function answer(i){
   const order=Q.actions.map((a,k)=>k);
   const bestIdx = Q.kind!=="pre" ? Q.ev.indexOf(Math.max(...Q.ev)) : Q.strat.indexOf(maxf);
   $("bars").innerHTML=order.map(k=>`<div class="bar ${k===bestIdx?"best":""}"><span>${ajp(Q.actions[k])}${k===i?" ←":""}</span><div class="track"><i style="width:${Q.strat[k]*100}%;background:${acol(Q.actions[k])}"></i></div><span class="num">${(Q.strat[k]*100).toFixed(0)}%</span><span class="num">${Q.kind!=="pre"?(Q.ev[k]>=0?"+":"")+Q.ev[k].toFixed(2)+"bb":""}</span></div>`).join("");
-  $("vnote").textContent = Q.kind==="mes" ? `🎯 = この相手への最適 · ${Q.cls}` : Q.kind==="flop" ? "▬ 頻度 · 数字 EV" : (Q.cls?`${Q.cls} · 頻度`:"");
+  $("vnote").textContent = Q.kind==="mes" ? `★ = この相手への最適 · ${Q.cls}` : Q.kind==="flop" ? "▬ 頻度 · 数字 EV" : (Q.cls?`${Q.cls} · 頻度`:"");
   $("answers").querySelectorAll("button").forEach((b,k)=>{ b.disabled=true; if(k===i) b.classList.add("chosen"); });
   S.n++; if(grade<=1){ S.ok++; S.streak++; S.best=Math.max(S.best,S.streak); } else S.streak=0;
   S.loss+=loss; S.xp+= [20,12,5,1][grade] + Math.min(S.streak,10);
@@ -293,7 +294,7 @@ function answer(i){
   $("result").hidden=false; $("next").focus({preventScroll:true});
 }
 function stats(){
-  $("streak").textContent=S.streak+(S.streak>=5?" 🔥":"");
+  $("streak").textContent=S.streak+(S.streak>=5?" ★":"");
   $("acc").textContent=S.n?Math.round(S.ok/S.n*100)+"%":"–";
   $("loss").textContent=S.loss.toFixed(2);
   const lvl=Math.floor(S.xp/100)+1, inl=S.xp%100;
@@ -328,7 +329,7 @@ function loadRake(k){
     TURN=t&&t.length?t:null; $("mturn").disabled=!TURN;
     if(!TURN && mode==="turn"){ mode="mix"; document.querySelectorAll("#modes button").forEach(x=>x.setAttribute("aria-pressed",x.dataset.m==="mix"?"true":"false")); }
     if(!FLOP && mode==="flop"){ mode="mix"; document.querySelectorAll("#modes button").forEach(x=>x.setAttribute("aria-pressed",x.dataset.m==="mix"?"true":"false")); }
-    $("rakestatus").textContent = `🎴 ${FLOP?FLOP.length:0} · ターン ${TURN?new Set(TURN.map(x=>x.flop)).size:0}`;
+    $("rakestatus").textContent = `フロップ ${FLOP?FLOP.length:0} · ターン ${TURN?new Set(TURN.map(x=>x.flop)).size:0}`;
     newQ();
   }).catch(()=>{ $("ctx").textContent="⚠ 読み込み失敗"; });
 }
