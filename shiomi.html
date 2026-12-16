@@ -152,6 +152,8 @@ details.how{font-size:.85rem;color:var(--mute)}
 details.how summary{cursor:pointer;color:var(--ink);font-weight:700}
 details.how p{margin:.4em 0;max-width:66ch}
 
+.note .prev{font-family:var(--mono);font-size:.7rem;font-weight:700;padding:1px 7px;border-radius:99px;background:var(--sun);color:#14203a;animation:pulse 1s ease-in-out infinite alternate}
+.isprev #grid{opacity:.82}
 .solving{display:flex;flex-direction:column;gap:10px;align-items:center;text-align:center;padding:26px 12px}
 .solving b{font-family:var(--display);font-weight:400;font-size:1.1rem}
 .sea{width:min(360px,100%);height:44px;border-radius:12px;background:var(--bg);border:1px solid var(--line);position:relative;overflow:hidden}
@@ -410,7 +412,7 @@ function riverRoot(T,chanceId,board,card){
 
 // ---------- solver workers
 let MOD=null,INITERR=null;const pool=[];let jobSeq=0;const waiting={};
-const WORKER_SRC=`let X,cur=0;onmessage=async e=>{const m=e.data;if(m.mod){const r=await WebAssembly.instantiate(m.mod,{env:{progress:(i,ex)=>postMessage({id:cur,prog:i,ex})}});X=r.exports;postMessage({ready:1});return}
+const WORKER_SRC=`let X,cur=0;onmessage=async e=>{const m=e.data;if(m.mod){const r=await WebAssembly.instantiate(m.mod,{env:{progress:(i,ex)=>postMessage({id:cur,prog:i,ex}),partial:(p,n)=>postMessage({id:cur,part:new TextDecoder().decode(new Uint8Array(X.memory.buffer,p,n).slice())})}});X=r.exports;postMessage({ready:1});return}
 cur=m.id;try{const s=new TextEncoder().encode(JSON.stringify(m.req));const p=X.alloc(s.length);new Uint8Array(X.memory.buffer,p,s.length).set(s);const o=X.solve(p,s.length);const n=X.out_len();const out=new TextDecoder().decode(new Uint8Array(X.memory.buffer,o,n).slice());X.dealloc(p,s.length);postMessage({id:m.id,out})}catch(err){postMessage({id:m.id,err:String(err)})}}`;
 async function initPool(){
   if(MOD)return;
@@ -418,7 +420,7 @@ async function initPool(){
   const url=URL.createObjectURL(new Blob([WORKER_SRC],{type:"text/javascript"}));
   const hc=navigator.hardwareConcurrency||4, n=Math.max(2,Math.min(4,hc-1));
   for(let i=0;i<n;i++){const w=new Worker(url);const slot={w,busy:false,main:i===0};
-    w.onmessage=e=>{const m=e.data;if(m.ready)return;const cb=waiting[m.id];if(!cb)return;if(m.prog!=null){cb.prog&&cb.prog(m.prog,m.ex);return}
+    w.onmessage=e=>{const m=e.data;if(m.ready)return;const cb=waiting[m.id];if(!cb)return;if(m.part!=null){cb.part&&cb.part(m.part);return}if(m.prog!=null){cb.prog&&cb.prog(m.prog,m.ex);return}
       delete waiting[m.id];slot.busy=false;if(m.err)cb.rej(m.err);else cb.res(m.out);pump()};
     w.postMessage({mod:MOD});pool.push(slot)}
 }
@@ -427,14 +429,14 @@ function pump(){
   for(const s of pool){if(s.busy)continue;const q=s.main?mainQ:(bgQ.length?bgQ:mainQ);const j=q.shift();if(!j)continue;
     s.busy=true;waiting[j.id]=j;s.w.postMessage({id:j.id,req:j.req})}
 }
-function solve(req,main,prog){return new Promise((res,rej)=>{const j={id:++jobSeq,req,res,rej,prog};(main?mainQ:bgQ).push(j);pump()})}
+function solve(req,main,prog,part){return new Promise((res,rej)=>{const j={id:++jobSeq,req,res,rej,prog,part};(main?mainQ:bgQ).push(j);pump()})}
 
 function turnReq(flopActs,turn,depth){
   const lk=depth?Object.values(LOCKS[baseKey(flopActs,turn)]||{}).map(l=>({path:l.path,g:Array.from(l.g)})):[];
   const r=flopReach(flopActs);let x=0,id=0;
   for(const a of flopActs){const n=PK.nodes[id],lab=n.a[a];if(lab!=="Check"&&lab!=="Fold"&&lab!=="Call")x=Math.max(x,amt(lab));id=n.ch[a]}
   const ranges=[0,1].map(p=>{const w=new Array(1326).fill(0);PK.hands[p].forEach((h,i)=>{w[comboIx(h.slice(0,2),h.slice(2))]=r[p][i]});return w});
-  return {board:PK.flop+turn,ranges,iters:depth?400:240,target:depth?0.5:1.0,depth,locks:lk,...(depth&&MES.on?{mes:{hero:MES.hero,fold:MES.fold,bet:MES.bet}}:{}),
+  return {board:PK.flop+turn,ranges,iters:depth?400:240,target:depth?0.5:1.0,depth,locks:lk,partial:depth&&!MES.on?PREVIEW_AT:0,...(depth&&MES.on?{mes:{hero:MES.hero,fold:MES.fold,bet:MES.bet}}:{}),
     cfg:{pot:POT0+2*x,stack:Math.max(0.5,stk()-x),bet_sizes:[CFG.turn,CFG.turn],raise_sizes:[CFG.raise,CFG.raise],max_bets:SP?SP.max_bets:SPOT.max_bets,allin_threshold:0.67,add_allin:true,street_bets:[[CFG.river,CFG.river]],rake:CFG.rake,rake_cap:CFG.cap}};
 }
 const full={}, fullOrder=[], summ={};
@@ -449,11 +451,12 @@ function getFull(acts,turn){
   if(full[k])return full[k];
   const job={state:"run",it:0,ex:null};full[k]=job;
   if(INITERR){job.state="err";job.err="このブラウザではソルバーを起動できませんでした（"+INITERR+"）";return job}
-  solve(turnReq(acts,turn,1),true,(i,ex)=>{job.it=i;job.ex=ex;if(isCurrent(k))showProgress(job)}).then(out=>{
-    const T=JSON.parse(out);if(T.error){job.state="err";job.err=T.error}else{job.state="done";job.T=T;if(!locked&&!T.mes)summ[sk]=summaryOf(T)}
+  solve(turnReq(acts,turn,1),true,(i,ex)=>{job.it=i;job.ex=ex;if(isCurrent(k))showProgress(job);else if(VJ===job&&job.pre)refineNote(job)},
+    part=>{const T=JSON.parse(part);if(T.error||job.state!=="run")return;job.T=T;job.pre=true;if(isCurrent(k))render()}).then(out=>{
+    const T=JSON.parse(out);const wasView=VJ===job;job.pre=false;if(T.error){job.state="err";job.err=T.error;job.T=null}else{job.state="done";job.T=T;if(!locked&&!T.mes)summ[sk]=summaryOf(T)}
     fullOrder.push(k);while(fullOrder.length>6){const o=fullOrder.shift();if(o!==k)delete full[o]}
-    if(isCurrent(k)||isTable())render();
-  }).catch(e=>{job.state="err";job.err=String(e);render()});
+    if(isCurrent(k)||isTable()||wasView)render();
+  }).catch(e=>{job.state="err";job.err=String(e);job.pre=false;job.T=null;render()});
   return job;
 }
 let bgKey=null;
@@ -469,6 +472,7 @@ function startTable(acts){
 // ---------- replay the line
 // line items: {a:k} for an action, {c:"Kd"} for a dealt card
 function replay(){
+  VJ=null;
   const pos=[];let i=0;
   // preflop
   let pk=0;
@@ -495,8 +499,8 @@ function replay(){
   if(i>=line.length)return {pos,cur:{kind:"table",street:"turn",facts}};
   const turn=line[i].c;pos.push({card:turn,li:i});i++;
   const job=getFull(facts,turn),bk=baseKey(facts,turn);
-  if(job.state!=="done")return {pos,cur:{kind:"solving",job,key:fullKey(facts,turn)}};
-  const T=job.T,b4=[...PK.board,turn];let id=0;const tp=[];
+  if(job.state==="err"||!job.T)return {pos,cur:{kind:"solving",job,key:fullKey(facts,turn)}};
+  VJ=job;const T=job.T,b4=[...PK.board,turn];let id=0;const tp=[];
   while(true){
     const n=solvedNode(T,id,b4,"turn");n.bk=bk;n.tpath=tp.slice();n.mes=T.mes;pos.push({node:n,li:i,street:"turn"});
     if(i>=line.length)return {pos,cur:{kind:"node",node:n}};
@@ -518,6 +522,9 @@ function replay(){
   }
 }
 let R=null;
+// job whose (possibly preview) solution is on screen; preview = first strategy sent at PREVIEW_AT % pot, replaced by the final solve
+let VJ=null;const PREVIEW_AT=3;
+function refineNote(job){const g=$("gridnote");g.innerHTML=`<span class="prev">暫定</span> 誤差 ${(job.ex??job.T.expl).toFixed(1)}% → 0.5%`}
 const isCurrent=k=>R&&R.cur.kind==="solving"&&R.cur.key===k;
 const isTable=()=>R&&R.cur.kind==="table";
 
@@ -560,8 +567,10 @@ function render(){
   if(LE&&!(cur.kind==="node"&&cur.node.bk===LE.bk&&cur.node.tpath.join(".")===LE.ps))LE=null;
   document.body.classList.toggle("lockedit",!!LE);
   if(cur.kind==="node"){const n=LE?{...cur.node,g:LE.g}:cur.node;const isLk=lockedHere(cur.node);
-    $("who").innerHTML=`${n.street==="pre"&&!SP?["BB","BTN(SB)"][n.p]:PLAYER[n.p]}の番<span class="tag">${n.street==="pre"?(SP?PLAYER[n.p]:(n.p?"SB":"BB")):POS[n.p]}</span>${isLk?' <span class="lkbadge">固定中</span>':""}${n.mes?(n.p===n.mes.hero?' <span class="mesbadge">🎯 MES</span>':' <span class="lkbadge">相手（固定）</span>'):""}`;
+    $("who").innerHTML=`${n.street==="pre"&&!SP?["BB","BTN(SB)"][n.p]:PLAYER[n.p]}の番<span class="tag">${n.street==="pre"?(SP?PLAYER[n.p]:(n.p?"SB":"BB")):POS[n.p]}</span>${isLk?' <span class="lkbadge">固定中</span>':""}${n.mes?(n.p===n.mes.hero?' <span class="mesbadge">MES</span>':' <span class="lkbadge">相手（固定）</span>'):""}`;
     $("gridnote").textContent={pre:"プリフロップ",flop:"フロップ",turn:"ターン · 計算",river:"リバー · 計算"}[n.street];
+    if(VJ&&VJ.pre&&(n.street==="turn"||n.street==="river"))refineNote(VJ);
+    $("main").classList.toggle("isprev",!!(VJ&&VJ.pre));
     renderGrid(n);renderActs(n,m);renderHand(n);renderLock(cur.node);}
   renderMes(cur.kind==="node"?cur.node:null);
   if(cur.kind==="solving")showProgress(cur.job);

@@ -258,7 +258,7 @@ async function analyse(h){
 
 // ---------- WASM solver (turn + river), same engine as 潮見
 let MOD=null,INITERR=null;const pool=[];let jobSeq=0;const waiting={},Q=[];
-const WORKER_SRC=`let X,cur=0;onmessage=async e=>{const m=e.data;if(m.mod){const r=await WebAssembly.instantiate(m.mod,{env:{progress:(i,ex)=>postMessage({id:cur,prog:i,ex})}});X=r.exports;postMessage({ready:1});return}
+const WORKER_SRC=`let X,cur=0;onmessage=async e=>{const m=e.data;if(m.mod){const r=await WebAssembly.instantiate(m.mod,{env:{progress:(i,ex)=>postMessage({id:cur,prog:i,ex}),partial:()=>{}}});X=r.exports;postMessage({ready:1});return}
 cur=m.id;try{const s=new TextEncoder().encode(JSON.stringify(m.req));const p=X.alloc(s.length);new Uint8Array(X.memory.buffer,p,s.length).set(s);const o=X.solve(p,s.length);const n=X.out_len();const out=new TextDecoder().decode(new Uint8Array(X.memory.buffer,o,n).slice());X.dealloc(p,s.length);postMessage({id:m.id,out})}catch(err){postMessage({id:m.id,err:String(err)})}}`;
 async function initPool(){
   if(MOD)return;MOD=await WebAssembly.compile(await (await fetch("nagi_solver.wasm")).arrayBuffer());
