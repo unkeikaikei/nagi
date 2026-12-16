@@ -129,6 +129,7 @@ h2{font-family:var(--display);font-weight:400;font-size:1rem;margin:0 0 8px}
 .tidehead{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .seg{display:flex;gap:4px;flex-wrap:wrap}
 .seg button{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:99px;padding:3px 10px;font:inherit;font-size:.78rem;cursor:pointer}
+.spotseg{margin-top:8px}.spotseg button{font-family:var(--mono);font-size:.8rem;padding:4px 12px}
 .seg button[aria-pressed="true"]{background:var(--tide);border-color:var(--tide);color:var(--panel)}
 .tscroll{overflow-x:auto}
 .ttab{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:4px}
@@ -168,7 +169,8 @@ details.how p{margin:.4em 0;max-width:66ch}
 
 <div class="wrap">
   <div>
-    <h1>ポストフロップ <small>HU · 100BB</small></h1>
+    <h1>ポストフロップ <small id="spotsub">HU · 100BB</small></h1>
+    <div class="seg spotseg" id="spotseg" role="group" aria-label="スポット"></div>
     <div class="streets"><span><b>プリフロ</b> 💾</span><span><b>フロップ</b> 💾</span><span><b>ターン</b> ⚡</span><span><b>リバー</b> ⚡</span></div>
   </div>
   <section class="picker" aria-label="フロップを選ぶ">
@@ -247,9 +249,11 @@ details.how p{margin:.4em 0;max-width:66ch}
 const RANKS="AKQJT98765432", SUITS="shdc", RK="23456789TJQKA", SU="cdhs";
 const SUITCH={s:"♠",h:"♥",d:"♦",c:"♣"};
 const $=id=>document.getElementById(id);
-const PLAYER=["BB","BTN"], POS=["OOP","IP"];
-const POT0=6, STACK=97;
+let PLAYER=["BB","BTN"];const POS=["OOP","IP"];
+let POT0=6, STACK=97, OPEN=3;
 const SPOT={max_bets:2};
+const SPOTS=[{k:"six_btn25_bb",l:"BTN 2.5"},{k:"hu",l:"HU"}];
+let SPK="hu", SP=null;const SPC={};
 const CFG_DEF={stack:100,turn:[0.75],river:[0.75],raise:[1.0],rake:0,cap:0};
 let CFG=JSON.parse(JSON.stringify(CFG_DEF));try{const c=JSON.parse(localStorage.getItem("nagi-shiomi-cfg")||"null");if(c)CFG=Object.assign(CFG,c)}catch(e){}
 const CFG_OPT={stack:[40,60,100,150,200],turn:[0.25,0.33,0.5,0.75,1,1.5],river:[0.25,0.33,0.5,0.75,1,1.5,2],raise:[0.5,0.75,1],rake:[0,0.025,0.05],cap:[0,1,3]};
@@ -289,12 +293,13 @@ function actColor(a,acts){
 }
 function jp(a){
   if(a==="Fold")return "フォールド";if(a==="Check")return "チェック";if(a==="Call")return "コール";if(a==="Limp")return "リンプ";if(a==="All-in")return "オールイン";
-  const [k,v]=a.split(" ");return ({Bet:"ベット",Raise:"レイズ","All-in":"オールイン"}[k]||k)+" "+v;
+  const [k,v]=a.split(" ");return ({Bet:"ベット",Raise:"レイズ",Open:"オープン","All-in":"オールイン"}[k]||k)+" "+v;
 }
 const amt=a=>parseFloat(a.split(" ")[1]);
 
 // ---------- preflop (from the HU preflop solve)
 function preNode(k){
+  if(SP)return preNodeSix(k);
   const h=PRE.hu[k], na=h.a.length, g=new Float32Array(169*na), w=new Float32Array(169).fill(1);
   const s=new Array(na).fill(0);let tot=0;
   PRE.classes.forEach((c,j)=>{
@@ -305,10 +310,52 @@ function preNode(k){
     go:k===0?h.a.map(a=>a==="Raise 2.5"?{t:"pre",k:1}:a==="Fold"?{t:"end",why:"BTNがフォールド。BBの勝ち。"}:{t:"end",why:a==="Limp"?"リンプのポットはまだ準備中です。":"オールイン。ショーダウンへ。"})
                :h.a.map(a=>a==="Call"?{t:"flop"}:a==="Fold"?{t:"end",why:"BBがフォールド。BTNの勝ち。"}:{t:"end",why:a.startsWith("Raise")?"3ベットのポットはまだ準備中です。":"オールイン。ショーダウンへ。"})};
 }
+function preNodeSix(k){
+  const h=SP.pre[k],na=h.a.length,g=new Float32Array(169*na),w=new Float32Array(169).fill(1),s=new Array(na).fill(0);let tot=0;
+  SP.classes.forEach((c,j)=>{const i=gridIxOfLabel(c);const combos=c.length===2?6:c[2]==="s"?4:12;tot+=combos;
+    for(let a=0;a<na;a++){g[i*na+a]=h.s[j][a]/100;s[a]+=combos*h.s[j][a]/100}});
+  const opener=SP.players[1];
+  return {p:h.p,a:h.a,s:s.map(x=>x/tot),g,w,e:null,street:"pre",
+    go:k===0?h.a.map(a=>a.startsWith("Open")?{t:"pre",k:1}:{t:"end",why:`${opener}がフォールド。`})
+           :h.a.map(a=>a==="Call"?{t:"flop"}:a==="Fold"?{t:"end",why:`BBがフォールド。${opener}の勝ち。`}:{t:"end",why:"3ベットのポットはまだ準備中です。"})};
+}
 function gridIxOfLabel(c){const a=RANKS.indexOf(c[0]),b=RANKS.indexOf(c[1]);if(a===b)return a*13+a;return c[2]==="s"?a*13+b:b*13+a}
 
 // ---------- flop (per-combo pack)
+function cardIx(c){return [RK.indexOf(c[0]),SU.indexOf(c[1])]}
+function canonB(f){const cs=cardsOf(f).map(cardIx);const sh=c=>cs.filter(d=>d[1]===c[1]).length-1;cs.sort((x,y)=>(y[0]-x[0])||(sh(y)-sh(x))||(y[1]-x[1]));return cs}
+function cardMaps(bt,br){const rm={},sm={};bt.forEach((c,i)=>{rm[c[0]]=br[i][0]});
+  const used=new Set(Object.values(rm));const rt=[],rr=[];for(let r=12;r>=0;r--){if(!(r in rm))rt.push(r);if(!used.has(r))rr.push(r)}rt.forEach((r,i)=>rm[r]=rr[i]);
+  bt.forEach((c,i)=>{if(!(c[1] in sm))sm[c[1]]=br[i][1]});const us=new Set(Object.values(sm));const st=[],sr=[];for(let s=0;s<4;s++){if(!(s in sm))st.push(s);if(!us.has(s))sr.push(s)}st.forEach((s,i)=>sm[s]=sr[i]);return {rm,sm}}
+function spotHands(board,p){const out=[];for(let i=0;i<52;i++)for(let j=i+1;j<52;j++){const a=ALLC[i],b=ALLC[j];if(board.includes(a)||board.includes(b))continue;const c=clsOf(a,b);const lab=cls(c);const w=SP.WL[p][lab];if(w>0)out.push(a+b)}return out}
+function remapPack(d,f){
+  const {rm,sm}=cardMaps(canonB(f),canonB(d.flop));const mc=c=>{const [r,s]=cardIx(c);return RK[rm[r]]+SU[sm[s]]};
+  const board=cardsOf(f),hands=[0,1].map(p=>spotHands(board,p));
+  const hix=[0,1].map(p=>{const m={};d.hands[p].forEach((h,i)=>{m[h]=i});return hands[p].map(h=>{const a=mc(h.slice(0,2)),b=mc(h.slice(2));return m[a+b]??m[b+a]??-1})});
+  const nodes=d.nodes.map(n=>{const p=n.p,na=n.a.length,L=hands[p].length,L0=d.hands[p].length,ix=hix[p];
+    const st=new Uint8Array(na*L),ev=n.evb?new Int16Array(na*L):null,avg=new Float64Array(na);
+    if(ev)for(let a=0;a<na;a++){let s=0;for(let h=0;h<L0;h++)s+=n.evb[a*L0+h];avg[a]=L0?s/L0:0}
+    for(let h=0;h<L;h++){const j=ix[h];for(let a=0;a<na;a++){st[a*L+h]=j>=0?n.stb[a*L0+j]:Math.round(n.s[a]*255);if(ev)ev[a*L+h]=j>=0?n.evb[a*L0+j]:Math.round(avg[a])}}
+    return {...n,stb:st,evb:ev}});
+  return {...d,flop:f,board,hands,nodes,rep:d.flop};
+}
+async function loadRaw(buf){
+  const txt=(buf[0]===0x1f&&buf[1]===0x8b)?await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"))).text():new TextDecoder().decode(buf);
+  const d=JSON.parse(txt);d.hands=d.hands.map(s=>s.split(" "));d.nodes.forEach(n=>{n.stb=b64(n.st);if(n.ev)n.evb=i16(n.ev)});return d;
+}
+function finishPack(d){
+  d.board=cardsOf(d.flop);
+  d.cix=d.hands.map(hs=>hs.map(h=>clsOf(h.slice(0,2),h.slice(2))));
+  d.W=d.hands.map((hs,p)=>Float32Array.from(hs,h=>SP?SP.WL[p][cls(clsOf(h.slice(0,2),h.slice(2)))]||0:1));
+  d.cnt=classCount(d.board);return d;
+}
 async function loadPack(f){
+  if(SP){const key=SPK+"|"+f;if(packs[key])return packs[key];
+    const rep=SP.map[f],[o,n]=SP.idx[rep];
+    shards[SPK]=shards[SPK]||fetch(`sp_${SPK}.wasm`).then(r=>{if(!r.ok)throw new Error("spot "+r.status);return r.arrayBuffer()});
+    let buf;try{buf=new Uint8Array(await shards[SPK],o,n)}catch(err){delete shards[SPK];throw err}
+    let d=await loadRaw(buf);if(rep!==f)d=remapPack(d,f);
+    return packs[key]=finishPack(d);}
   if(packs[f])return packs[f];
   const e=IDX.find(x=>x.flop===f);
   let buf;
@@ -323,12 +370,11 @@ async function loadPack(f){
   d.hands=d.hands.map(s=>s.split(" "));
   d.cix=d.hands.map(hs=>hs.map(h=>clsOf(h.slice(0,2),h.slice(2))));
   d.nodes.forEach(n=>{n.stb=b64(n.st);if(n.ev)n.evb=i16(n.ev)});
-  d.cnt=classCount(d.board);
-  return packs[f]=d;
+  return packs[f]=finishPack(d);
 }
 // reach of every combo after the flop actions in `acts` (list of action indices from the root)
 function flopReach(acts){
-  const r=[new Float32Array(PK.hands[0].length).fill(1),new Float32Array(PK.hands[1].length).fill(1)];
+  const r=[Float32Array.from(PK.W[0]),Float32Array.from(PK.W[1])];
   let id=0;
   for(const a of acts){const n=PK.nodes[id],p=n.p,L=PK.hands[p].length;for(let h=0;h<L;h++)r[p][h]*=n.stb[a*L+h]/255;id=n.ch[a]}
   return r;
@@ -388,10 +434,10 @@ function turnReq(flopActs,turn,depth){
   for(const a of flopActs){const n=PK.nodes[id],lab=n.a[a];if(lab!=="Check"&&lab!=="Fold"&&lab!=="Call")x=Math.max(x,amt(lab));id=n.ch[a]}
   const ranges=[0,1].map(p=>{const w=new Array(1326).fill(0);PK.hands[p].forEach((h,i)=>{w[comboIx(h.slice(0,2),h.slice(2))]=r[p][i]});return w});
   return {board:PK.flop+turn,ranges,iters:depth?400:240,target:depth?0.5:1.0,depth,locks:lk,...(depth&&MES.on?{mes:{hero:MES.hero,fold:MES.fold,bet:MES.bet}}:{}),
-    cfg:{pot:POT0+2*x,stack:Math.max(0.5,stk()-x),bet_sizes:[CFG.turn,CFG.turn],raise_sizes:[CFG.raise,CFG.raise],max_bets:SPOT.max_bets,allin_threshold:0.67,add_allin:true,street_bets:[[CFG.river,CFG.river]],rake:CFG.rake,rake_cap:CFG.cap}};
+    cfg:{pot:POT0+2*x,stack:Math.max(0.5,stk()-x),bet_sizes:[CFG.turn,CFG.turn],raise_sizes:[CFG.raise,CFG.raise],max_bets:SP?SP.max_bets:SPOT.max_bets,allin_threshold:0.67,add_allin:true,street_bets:[[CFG.river,CFG.river]],rake:CFG.rake,rake_cap:CFG.cap}};
 }
 const full={}, fullOrder=[], summ={};
-const stk=()=>CFG.stack-3;
+const stk=()=>CFG.stack-OPEN;
 const baseKey=(acts,turn)=>`${PK.flop}|${acts.join(".")}|${turn}`;
 const lockSig=bk=>Object.keys(LOCKS[bk]||{}).sort().map(k=>k+":"+Array.from(LOCKS[bk][k].g,v=>Math.round(v*100)).join("")).join(";");
 const keyOf=(acts,turn)=>`${baseKey(acts,turn)}|${cfgSig()}`;
@@ -507,20 +553,20 @@ function render(){
   R.pos.forEach(x=>{
     if(x.card){add(x.card[0]+SUITCH[dsu(x.card[1])],x.li,"st");return}
     if(x.street!=="pre"&&!flopShown){flopShown=true;add(PK.board.map(c=>c[0]+SUITCH[dsu(c[1])]).join(""),x.li,"st")}
-    if(x.act!=null)add(`${x.street==="pre"?["BB","BTN"][x.node.p]:PLAYER[x.node.p]} ${jp(x.node.a[x.act])}`,x.li,x.street==="pre"?"pf":"");
+    if(x.act!=null)add(`${x.street==="pre"&&!SP?["BB","BTN"][x.node.p]:PLAYER[x.node.p]} ${jp(x.node.a[x.act])}`,x.li,x.street==="pre"?"pf":"");
   });
   $("main").hidden=cur.kind!=="node";$("solving").hidden=cur.kind!=="solving";$("endcard").hidden=cur.kind!=="end";$("tides").hidden=cur.kind!=="table";
   if(LE&&!(cur.kind==="node"&&cur.node.bk===LE.bk&&cur.node.tpath.join(".")===LE.ps))LE=null;
   document.body.classList.toggle("lockedit",!!LE);
   if(cur.kind==="node"){const n=LE?{...cur.node,g:LE.g}:cur.node;const isLk=lockedHere(cur.node);
-    $("who").innerHTML=`${n.street==="pre"?["BB","BTN(SB)"][n.p]:PLAYER[n.p]}の番<span class="tag">${n.street==="pre"?(n.p?"SB":"BB"):POS[n.p]}</span>${isLk?' <span class="lkbadge">🔒 固定中</span>':""}${n.mes?(n.p===n.mes.hero?' <span class="mesbadge">🎯 MES</span>':' <span class="lkbadge">相手（固定）</span>'):""}`;
+    $("who").innerHTML=`${n.street==="pre"&&!SP?["BB","BTN(SB)"][n.p]:PLAYER[n.p]}の番<span class="tag">${n.street==="pre"?(SP?PLAYER[n.p]:(n.p?"SB":"BB")):POS[n.p]}</span>${isLk?' <span class="lkbadge">🔒 固定中</span>':""}${n.mes?(n.p===n.mes.hero?' <span class="mesbadge">🎯 MES</span>':' <span class="lkbadge">相手（固定）</span>'):""}`;
     $("gridnote").textContent={pre:"プリフロップ 💾",flop:"フロップ 💾",turn:"ターン ⚡",river:"リバー ⚡"}[n.street];
     renderGrid(n);renderActs(n,m);renderHand(n);renderLock(cur.node);}
   renderMes(cur.kind==="node"?cur.node:null);
   if(cur.kind==="solving")showProgress(cur.job);
   if(cur.kind==="end"){$("endtext").innerHTML=`<b>ハンド終了</b>${cur.why}`}
   if(cur.kind==="table"){if(cur.street==="turn")startTable(cur.facts);renderTable()}
-  $("facts").innerHTML=`<span>フロップ <b>${PK.flop}</b></span><span>ルートEV BB <b>${PK.ev[0].toFixed(2)}</b> / BTN <b>${PK.ev[1].toFixed(2)}</b> bb</span><span>BTNの取り分 <b>${(PK.ev[1]/(PK.ev[0]+PK.ev[1])*100).toFixed(1)}%</b></span><span>フロップ解の精度 <b>${PK.expl}%</b>ポット</span>`;
+  $("facts").innerHTML=`<span>フロップ <b>${PK.flop}</b></span><span>ルートEV BB <b>${PK.ev[0].toFixed(2)}</b> / ${PLAYER[1]} <b>${PK.ev[1].toFixed(2)}</b> bb</span><span>${PLAYER[1]}の取り分 <b>${(PK.ev[1]/(PK.ev[0]+PK.ev[1])*100).toFixed(1)}%</b></span><span>フロップ解の精度 <b>${PK.expl}%</b>ポット</span>${PK.rep?`<span>≈ <b>${PK.rep}</b></span>`:""}`;
 }
 function showProgress(job){
   const turn=R&&R.pos.filter(x=>x.card)[0];
@@ -641,7 +687,7 @@ function renderCfg(){
 function mark(){[...$("grid").children].forEach((c,i)=>c.classList.toggle("sel",i===sel))}
 function renderActs(n,m){
   const box=$("acts");box.innerHTML="";
-  $("actstitle").textContent=`${n.street==="pre"?["BB","BTN"][n.p]:PLAYER[n.p]}のアクション（全体）`;
+  $("actstitle").textContent=`${n.street==="pre"&&!SP?["BB","BTN"][n.p]:PLAYER[n.p]}のアクション（全体）`;
   n.a.forEach((a,k)=>{
     const g=n.go[k],b=document.createElement("button");b.className="act";
     const sz=n.street!=="pre"&&a.startsWith("Bet")?Math.round(amt(a)/(m.pot)*100)+"%":"";
@@ -690,7 +736,7 @@ async function pickFlop(f,keepDisp){if(!keepDisp)DISP=null;if(!keepDisp&&window.
   $("who").textContent="読み込み中…";
   PK=await loadPack(f);bgKey=null;bgQ.length=0;
   const keep=[];for(const x of line){keep.push(x);if(keep.length>=2)break}
-  line=keep.length===2?keep:[{a:2},{a:1}];sel=null;
+  line=keep.length===2?keep:(SP?[{a:1},{a:1}]:[{a:2},{a:1}]);sel=null;
   try{localStorage.setItem("nagi-shiomi-flop",f)}catch(e){}
   $("flops").querySelectorAll("button").forEach(b=>{b.setAttribute("aria-pressed",b.dataset.f===f);if(b.dataset.f===f)b.scrollIntoView({block:"nearest"})});
   render();
@@ -715,6 +761,20 @@ async function pickFlop(f,keepDisp){if(!keepDisp)DISP=null;if(!keepDisp&&window.
   IDX.forEach(x=>{const hi=x.flop[0];if(!rows[hi]){rows[hi]=document.createElement("div");rows[hi].className="frow";rows[hi].innerHTML=`<i>${hi}</i>`;box.appendChild(rows[hi])}
     const b=document.createElement("button");b.dataset.f=x.flop;b.innerHTML=flopHTML(x.flop);b.onclick=()=>pickFlop(x.flop);rows[hi].appendChild(b)});
   renderCfg();
+  const seg=$("spotseg");
+  const drawSeg=()=>{seg.innerHTML=SPOTS.map(s=>`<button type="button" data-k="${s.k}" aria-pressed="${s.k===SPK}">${s.l}</button>`).join("")};
+  window.__nagiSpot=async k=>{
+    if(k!=="hu"&&!SPC[k]){const d=await fetch(`sp_${k}.json`).then(r=>r.json());d.WL=d.W.map(w=>{const o={};d.classes.forEach((c,i)=>o[c]=w[i]);return o});SPC[k]=d}
+    SPK=k;SP=k==="hu"?null:SPC[k];
+    PLAYER=SP?SP.players:["BB","BTN"];POT0=SP?SP.pot:6;STACK=SP?SP.stack:97;OPEN=SP?SP.open:3;
+    $("spotsub").textContent=SP?`6-MAX · ${SP.players[1]} ${SP.open} vs BB`:"HU · 100BB";
+    try{localStorage.setItem("nagi-shiomi-spot",k)}catch(e){}
+    for(const x in LOCKS)delete LOCKS[x];LE=null;for(const x in full)delete full[x];for(const x in summ)delete summ[x];
+    line=[];drawSeg();if(PK)await pickFlop(PK.flop,true);
+  };
+  seg.onclick=e=>{const b=e.target.closest("button");if(b&&b.dataset.k!==SPK)window.__nagiSpot(b.dataset.k)};
+  let spk="six_btn25_bb";try{const s=localStorage.getItem("nagi-shiomi-spot");if(s&&SPOTS.some(x=>x.k===s))spk=s}catch(e){}
+  await window.__nagiSpot(spk);
   $("pickcount").textContent=`${IDX.length.toLocaleString()} ボード`;
   $("randf").onclick=()=>{const f=IDX[Math.floor(Math.random()*IDX.length)].flop;DISP=null;pickFlop(f)};
   let f=IDX.find(x=>x.flop==="AsKs8h")?"AsKs8h":IDX[0].flop;try{const s=localStorage.getItem("nagi-shiomi-flop");if(s&&IDX.some(x=>x.flop===s))f=s}catch(e){}
