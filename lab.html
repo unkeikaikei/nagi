@@ -109,6 +109,8 @@ section{display:flex;flex-direction:column;gap:18px}
 code{font-family:var(--mono);font-size:.85em;background:var(--cell-empty);padding:1px 6px;border-radius:5px}
 @media (max-width:760px){
   .hero,.duel,.viewer{grid-template-columns:1fr}
+  .viewer{padding:12px}
+  .grid{min-width:0;grid-template-columns:repeat(13,minmax(0,1fr));gap:1px}
   .pipe{grid-template-columns:1fr 1fr}
   .road{grid-template-columns:1fr 1fr 1fr}
   .kpis{grid-template-columns:1fr 1fr 1fr}
@@ -150,7 +152,7 @@ code{font-family:var(--mono);font-size:.85em;background:var(--cell-empty);paddin
   <section>
     <h2>プッシュ/フォールド</h2>
     <div class="rakepick" role="group" aria-label="レーキの条件"><b>レーキ</b><button data-k="r0" aria-pressed="true">なし</button><button data-k="r5c1">5%・上限1bb</button><button data-k="r5c3">5%・上限3bb</button><button data-k="r10c25">10%・上限2.5bb</button><button data-k="nl50">NL50 (5%・上限4bb)</button><button data-k="nl500">NL500 (4%・上限1bb)</button></div>
-    <div class="viewer" style="grid-template-columns:minmax(0,1fr) 260px">
+    <div class="viewer">
       <div style="display:flex;flex-direction:column;gap:14px;min-width:0">
         <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
           <label for="pfst" class="num" style="font-size:1.4rem;min-width:4.5em"><span id="pfv">10</span> bb</label>
@@ -254,7 +256,7 @@ function render(){
       g+=`<button ${id===undefined||id<0?"disabled":""} data-id="${id}" class="${s==="h"||s==="d"?"red":""}">${r}${SUIT[s]}</button>`;}
     g+='</div>';
     document.getElementById("grid").outerHTML = `<div id="grid">${g}</div>`;
-    document.querySelectorAll("#grid button:not([disabled])").forEach(b=>b.onclick=()=>{path.push(+b.dataset.id);render();});
+    document.querySelectorAll("#grid button:not([disabled])").forEach(b=>b.onclick=()=>go(+b.dataset.id));
     document.getElementById("mix").innerHTML=""; document.getElementById("legend").innerHTML="";
     document.getElementById("detail").innerHTML='';
     return;
@@ -265,7 +267,7 @@ function render(){
   document.getElementById("acts").innerHTML = n.a.map((a,i)=>{
     const ok = n.ch[i]>=0;
     return `<button data-i="${i}" ${ok?"":"disabled title='ここでハンド終了'"} style="background:${color(a)}">${jp(a)}<span class="pct">${(n.sum[i]*100).toFixed(1)}%</span></button>`;}).join("");
-  document.querySelectorAll("#acts button:not([disabled])").forEach(b=>b.onclick=()=>{path.push(n.ch[+b.dataset.i]);render();});
+  document.querySelectorAll("#acts button:not([disabled])").forEach(b=>b.onclick=()=>go(n.ch[+b.dataset.i]));
   document.getElementById("mix").innerHTML = n.a.map((a,i)=>`<i style="width:${n.sum[i]*100}%;background:${color(a)}"></i>`).join("");
   document.getElementById("legend").innerHTML = n.a.map(a=>`<div><i style="background:${color(a)}"></i>${jp(a)}</div>`).join("");
   const ws=Object.values(n.c).map(v=>v[0]); const maxw = Math.max(0.01,...ws);
@@ -285,11 +287,23 @@ function detail(n,k){
   document.getElementById("detail").innerHTML = `<h3>${k}</h3><small class="mute">${MADE[v[2]]} · この局面に残っている重み ${v[0].toFixed(2)} コンボ</small>`+
     n.a.map((a,i)=>`<div style="display:flex;gap:8px;align-items:center"><span style="flex:0 0 7.5em;font-size:.85rem">${jp(a)}</span><div class="bar" style="flex:1"><i style="width:${v[1][i]}%;background:${color(a)}"></i></div><span class="num" style="width:3.5em;text-align:right;font-size:.8rem">${v[1][i]}%</span></div>`).join("");
 }
+// 最初の1手だけ埋め込み、木の先へ進んだ時に全体を読む
+const STUBS={"flop.json":{"board":["Ks","7h","2d"],"pot":6.0,"stack":97.0,"expl":1.08,"ev":[2.5,3.5],"iters":300,"nodes":[{"k":"a","path":"(root)","p":0,"a":["Check","Bet 2.0","Bet 4.5","All-in 97.0"],"ch":[1,1977,2865,3459],"pot":6.0,"b":["Ks","7h","2d"],"sum":[0.725,0.251,0.024,0.0],"c":{"K9s":[3.0,[47,46,8,0],1],"98s":[4.0,[81,18,2,0],0],"87o":[9.0,[61,37,2,0],1],"98o":[12.0,[62,35,4,0],0],"Q9o":[12.0,[100,0,0,0],0],"K2s":[2.0,[36,62,2,0],2],"54s":[4.0,[74,22,4,0],0],"K4s":[3.0,[60,38,1,0],1],"85s":[4.0,[62,33,5,0],0],"64s":[4.0,[70,26,3,0],0],"44":[6.0,[72,28,0,0],1],"66":[6.0,[69,30,1,0],1],"99":[6.0,[91,8,1,0],1],"Q8s":[4.0,[61,36,4,0],0],"63s":[4.0,[91,8,1,0],0],"QTo":[12.0,[83,16,1,0],0],"A2s":[3.0,[65,34,1,0],1],"Q8o":[12.0,[100,0,0,0],0],"74s":[3.0,[56,43,1,0],1],"K6s":[3.0,[53,44,2,0],1],"T9s":[4.0,[78,20,2,0],0],"76s":[3.0,[52,46,3,0],1],"Q9s":[4.0,[69,30,1,0],0],"J8s":[4.0,[56,34,10,0],0],"77":[3.0,[52,43,5,0],3],"Q3s":[4.0,[82,16,2,0],0],"K7o":[7.0,[68,27,4,0],2],"87s":[3.0,[42,53,4,0],1],"Q7s":[3.0,[75,24,1,0],1],"KJo":[9.0,[55,40,5,0],1],"KQo":[9.0,[52,44,4,0],1],"Q2s":[3.0,[52,45,3,0],1],"KTo":[9.0,[63,33,4,0],1],"KQs":[3.0,[44,50,6,0],1],"J9s":[4.0,[65,33,2,0],0],"QJo":[12.0,[70,29,1,0],0],"T6s":[4.0,[79,19,1,0],0],"53s":[4.0,[72,24,4,0],0],"T8o":[12.0,[99,0,1,0],0],"KJs":[3.0,[44,50,6,0],1],"55":[6.0,[68,32,1,0],1],"Q4s":[4.0,[88,10,2,0],0],"JTo":[12.0,[52,41,6,0],0],"J8o":[12.0,[100,0,0,0],0],"J7s":[3.0,[69,30,1,0],1],"J9o":[12.0,[99,1,0,0],0],"22":[3.0,[89,6,5,0],3],"86s":[4.0,[70,26,4,0],0],"88":[6.0,[83,15,2,0],1],"T9o":[12.0,[73,24,3,0],0],"K5s":[3.0,[59,40,2,0],1],"A2o":[9.0,[73,26,1,0],1],"96s":[4.0,[62,32,6,0],0],"75s":[3.0,[57,41,1,0],1],"K7s":[2.0,[63,33,4,0],2],"K8s":[3.0,[52,43,5,0],1],"QJs":[4.0,[84,16,1,0],0],"Q6s":[4.0,[89,10,1,0],0],"K9o":[9.0,[59,37,4,0],1],"97s":[3.0,[58,41,1,0],1],"K8o":[9.0,[61,36,3,0],1],"65s":[4.0,[66,30,3,0],0],"43s":[4.0,[69,28,4,0],0],"J5s":[4.0,[95,4,0,0],0],"J4s":[4.0,[97,2,0,0],0],"QTs":[4.0,[79,20,1,0],0],"KTs":[3.0,[49,43,8,0],1],"Q5s":[4.0,[85,12,2,0],0],"JTs":[4.0,[78,21,2,0],0],"J6s":[4.0,[95,4,0,0],0],"33":[6.0,[71,28,1,0],1],"K3s":[3.0,[65,34,1,0],1],"T7s":[3.0,[63,36,1,0],1],"T8s":[4.0,[58,37,5,0],0]}}],"stub":"flop.json"}};
+const FULL={}, GOT={}; let CUR="";
+function getFull(f){ return FULL[f]||(FULL[f]=fetch(f).then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{GOT[f]=d;return d}).catch(e=>{delete FULL[f];throw e})); }
+const loadFail=()=>{document.getElementById("detail").innerHTML='<small class="mute">⚠ 読み込み失敗</small>';};
 function load(f){
-  document.getElementById("detail").innerHTML='<small class="mute">解を読み込み中…</small>';
+  CUR=f;
   document.querySelectorAll("#ds button").forEach(b=>{const on=b.dataset.f===f;b.style.background=on?"var(--ink)":"var(--cell-empty)";b.style.color=on?"var(--bg)":"var(--ink)";});
-  fetch(f).then(r=>r.json()).then(d=>{D=d;path=[0];render();}).catch(()=>{
-    document.getElementById("detail").innerHTML='<small class="mute">⚠ 読み込み失敗</small>';});
+  if(!GOT[f]&&STUBS[f]){D=STUBS[f];path=[0];render();return;}
+  document.getElementById("detail").innerHTML='<small class="mute">解を読み込み中…</small>';
+  getFull(f).then(d=>{if(CUR!==f)return;D=d;path=[0];render();}).catch(loadFail);
+}
+function go(id){
+  if(!D.stub){path.push(id);render();return;}
+  const f=D.stub, p=path.slice();
+  document.getElementById("detail").innerHTML='<small class="mute">解を読み込み中…</small>';
+  getFull(f).then(d=>{if(CUR!==f)return;D=d;path=p.concat(id);render();}).catch(loadFail);
 }
 document.querySelectorAll("#ds button").forEach(b=>b.onclick=()=>load(b.dataset.f));
 load("flop.json");

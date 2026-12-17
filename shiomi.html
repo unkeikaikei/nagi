@@ -39,11 +39,13 @@ h1 small{font-family:var(--mono);font-size:.72rem;letter-spacing:.2em;color:var(
 .pickhead b{font-family:var(--display);font-weight:400}
 .pill{border:1px solid var(--tide);background:transparent;color:var(--tide);border-radius:99px;padding:3px 12px;font:inherit;font-size:.82rem;cursor:pointer}
 .deck{max-width:600px;display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:3px}
+.dkgap{display:none}
 .dk{aspect-ratio:5/7;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);font:700 clamp(.62rem,1.6vw,.9rem)/1.05 var(--mono);cursor:pointer;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative}
 .dk.red{color:var(--cardred)}
 .dk[aria-pressed="true"]{background:var(--sun);border-color:var(--sun);color:#14203a;transform:translateY(-3px);box-shadow:0 4px 0 rgba(0,0,0,.2)}
 .dk b{position:absolute;top:-6px;right:-5px;width:16px;height:16px;border-radius:50%;background:var(--ink);color:var(--bg);font-size:.6rem;line-height:16px}
 .dk:disabled{opacity:.3;cursor:default}
+@media (max-width:560px){.deck{grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}.dk{aspect-ratio:auto;height:46px;font-size:1rem;flex-direction:row;gap:3px}.dkgap{display:grid;place-items:center;font-size:1.1rem;color:var(--mute);opacity:.5}.dkgap.red{color:var(--cardred)}}
 .flops{display:flex;flex-direction:column;gap:4px;max-height:150px;overflow-y:auto;padding-right:4px}
 .frow{display:flex;gap:5px;flex-wrap:wrap;align-items:center}
 .frow i{font-style:normal;font-family:var(--mono);font-size:.72rem;color:var(--mute);width:1.4em}
@@ -141,6 +143,7 @@ h2{font-family:var(--display);font-weight:400;font-size:1rem;margin:0 0 8px}
 .seg{display:flex;gap:4px;flex-wrap:wrap}
 .seg button{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:99px;padding:3px 10px;font:inherit;font-size:.78rem;cursor:pointer}
 .spotseg{margin-top:8px}.spotseg button{font-family:var(--mono);font-size:.8rem;padding:4px 12px}
+.spotseg button:disabled{opacity:.45;cursor:not-allowed;border-style:dashed}.spotseg button small{font-family:var(--body);font-size:.68rem;margin-left:6px}
 .seg button[aria-pressed="true"]{background:var(--tide);border-color:var(--tide);color:var(--panel)}
 .tscroll{overflow-x:auto}
 .ttab{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:4px}
@@ -266,7 +269,7 @@ const $=id=>document.getElementById(id);
 let PLAYER=["BB","BTN"];const POS=["OOP","IP"];
 let POT0=6, STACK=97, OPEN=3;
 const SPOT={max_bets:2};
-const SPOTS=[{k:"six_btn25_bb",l:"BTN 2.5"},{k:"hu",l:"HU"}];
+const SPOTS=[{k:"six_btn25_bb",l:"BTN 2.5"},{k:"hu",l:"HU",off:"準備中"}];
 let SPK="hu", SP=null;const SPC={};
 const CFG_DEF={stack:100,turn:[0.75],river:[0.75],raise:[1.0],rake:0,cap:0};
 let CFG=JSON.parse(JSON.stringify(CFG_DEF));try{const c=JSON.parse(localStorage.getItem("nagi-shiomi-cfg")||"null");if(c)CFG=Object.assign(CFG,c)}catch(e){}
@@ -805,7 +808,8 @@ async function pickFlop(f,keepDisp){if(!keepDisp)DISP=null;if(!keepDisp&&window.
       b.innerHTML=`${r==="T"?"10":r}<span>${SUITCH[su]}</span>${k>=0?`<b>${k+1}</b>`:""}`;
       b.onclick=()=>{if(k>=0)pick.splice(k,1);else if(pick.length>=3)pick=[c];else pick.push(c);
         if(pick.length===3){const cn=canonOf(pick);if(cn){setDisp(cn.p);pickFlop(cn.f,true)}}drawDeck()};
-      deck.appendChild(b)}};
+      deck.appendChild(b);
+      if(r===RANKS[RANKS.length-1]){const g=document.createElement("span");g.className="dkgap"+(su==="h"||su==="d"?" red":"");g.setAttribute("aria-hidden","true");g.textContent=SUITCH[su];deck.appendChild(g)}}};
   window.__nagiPick=(cards)=>{pick=cards.slice();drawDeck()};
   drawDeck();
   const box=$("flops"),rows={};
@@ -814,7 +818,7 @@ async function pickFlop(f,keepDisp){if(!keepDisp)DISP=null;if(!keepDisp&&window.
     const b=document.createElement("button");b.dataset.f=x.flop;b.innerHTML=flopHTML(x.flop);b.onclick=()=>pickFlop(x.flop);rows[hi].appendChild(b)});
   renderCfg();
   const seg=$("spotseg");
-  const drawSeg=()=>{seg.innerHTML=SPOTS.map(s=>`<button type="button" data-k="${s.k}" aria-pressed="${s.k===SPK}">${s.l}</button>`).join("")};
+  const drawSeg=()=>{seg.innerHTML=SPOTS.map(s=>s.off?`<button type="button" disabled aria-disabled="true">${s.l}<small>${s.off}</small></button>`:`<button type="button" data-k="${s.k}" aria-pressed="${s.k===SPK}">${s.l}</button>`).join("")};
   window.__nagiSpot=async k=>{
     if(k!=="hu"&&!SPC[k]){const d=await fetch(`sp_${k}.json`).then(r=>r.json());d.WL=d.W.map(w=>{const o={};d.classes.forEach((c,i)=>o[c]=w[i]);return o});SPC[k]=d}
     SPK=k;SP=k==="hu"?null:SPC[k];
@@ -824,8 +828,8 @@ async function pickFlop(f,keepDisp){if(!keepDisp)DISP=null;if(!keepDisp&&window.
     for(const x in LOCKS)delete LOCKS[x];LE=null;for(const x in full)delete full[x];for(const x in summ)delete summ[x];
     line=[];drawSeg();if(PK)await pickFlop(PK.flop,true);
   };
-  seg.onclick=e=>{const b=e.target.closest("button");if(b&&b.dataset.k!==SPK)window.__nagiSpot(b.dataset.k)};
-  let spk="six_btn25_bb";try{const s=localStorage.getItem("nagi-shiomi-spot");if(s&&SPOTS.some(x=>x.k===s))spk=s}catch(e){}
+  seg.onclick=e=>{const b=e.target.closest("button");if(b&&!b.disabled&&b.dataset.k&&b.dataset.k!==SPK)window.__nagiSpot(b.dataset.k)};
+  let spk="six_btn25_bb";try{const s=localStorage.getItem("nagi-shiomi-spot");if(s&&SPOTS.some(x=>x.k===s&&!x.off))spk=s}catch(e){}
   await window.__nagiSpot(spk);
   $("pickcount").textContent=`${IDX.length.toLocaleString()} ボード`;
   $("randf").onclick=()=>{const f=IDX[Math.floor(Math.random()*IDX.length)].flop;DISP=null;pickFlop(f)};

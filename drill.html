@@ -46,6 +46,7 @@ h1{font-family:var(--display);font-weight:400;font-size:1.6rem;margin:0;letter-s
 .pot{font-family:var(--mono);font-size:.85rem;background:rgba(0,0,0,.25);padding:3px 12px;border-radius:99px}
 @keyframes deal{from{transform:translateY(-14px);opacity:0}to{transform:none;opacity:1}}
 @media (prefers-reduced-motion:reduce){.card.hole{animation:none}}
+.hint{margin:-2px 0 0;text-align:center;font-size:.8rem;color:var(--mute)}
 .answers{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
 .answers button{border:0;border-radius:14px;padding:14px 10px;font-family:var(--body);font-weight:700;font-size:1rem;color:#fff;cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.25)}
 .answers button:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.25)}
@@ -137,6 +138,7 @@ h1{font-family:var(--display);font-weight:400;font-size:1.6rem;margin:0;letter-s
   </div>
 
   <div class="answers" id="answers"></div>
+  <p class="hint" id="hint" hidden>答えを選ぶと、GTOとの差が出ます</p>
 
   <div class="result" id="result" hidden>
     <div class="verdict"><b id="vtitle"></b><span id="vsub"></span></div>
@@ -245,6 +247,11 @@ function buildMesQ(){
 function catScore(c){ const x=S.cat[c]; if(!x||x.n<3) return 0.5; return 1 - x.ok/x.n + Math.min(0.5, x.loss/x.n); }
 function newQ(){
   let m=mode;
+  if((m==="flop"&&!FLOP)||(m==="turn"&&!TURN)){
+    const want=m, k=RKEY; $("ctx").textContent="問題を読み込み中…";
+    getData(want).then(d=>{ if(mode!==want||RKEY!==k) return; if(!d) setMode("mix"); newQ(); });
+    return;
+  }
   if(m==="mes"&&!(EQ&&EQ.eq)){ if(!EQL) EQL=loadEq().then(()=>newQ()).catch(()=>{EQL=null}); $("ctx").textContent="勝率表を読み込み中…"; return; }
   if(m==="mix"){ const opts=["hu","pf"]; if(FLOP) opts.push("flop","flop"); if(TURN) opts.push("turn","turn"); m=opts[rnd(opts.length)]; }
   if(m==="weak"){
@@ -264,6 +271,7 @@ function newQ(){
   $("answers").innerHTML=Q.actions.map((a,i)=>`<button data-i="${i}" style="background:${acol(a)}">${ajp(a)}<br><small style="opacity:.8;font-weight:400;font-family:var(--mono)">${i+1}</small></button>`).join("");
   $("answers").querySelectorAll("button").forEach(b=>b.onclick=()=>answer(+b.dataset.i));
   $("result").hidden=true;
+  $("hint").hidden=S.n>0;
 }
 function answer(i){
   if(answered) return; answered=true;
@@ -285,6 +293,7 @@ function answer(i){
   $("bars").innerHTML=order.map(k=>`<div class="bar ${k===bestIdx?"best":""}"><span>${ajp(Q.actions[k])}${k===i?" ←":""}</span><div class="track"><i style="width:${Q.strat[k]*100}%;background:${acol(Q.actions[k])}"></i></div><span class="num">${(Q.strat[k]*100).toFixed(0)}%</span><span class="num">${Q.kind!=="pre"?(Q.ev[k]>=0?"+":"")+Q.ev[k].toFixed(2)+"bb":""}</span></div>`).join("");
   $("vnote").textContent = Q.kind==="mes" ? `★ = この相手への最適 · ${Q.cls}` : Q.kind==="flop" ? "▬ 頻度 · 数字 EV" : (Q.cls?`${Q.cls} · 頻度`:"");
   $("answers").querySelectorAll("button").forEach((b,k)=>{ b.disabled=true; if(k===i) b.classList.add("chosen"); });
+  $("hint").hidden=true; prefetch();
   S.n++; if(grade<=1){ S.ok++; S.streak++; S.best=Math.max(S.best,S.streak); } else S.streak=0;
   S.loss+=loss; S.xp+= [20,12,5,1][grade] + Math.min(S.streak,10);
   S.hist.push(grade); if(S.hist.length>60) S.hist.shift();
@@ -319,18 +328,28 @@ stats();
 const RAKES={r0:{label:"レーキなし",chip:"レーキ 0%（なし）"},r5c1:{label:"レーキ5%・上限1bb",chip:"レーキ 5%・上限1bb"},r5c3:{label:"レーキ5%・上限3bb",chip:"レーキ 5%・上限3bb"},r10c25:{label:"レーキ10%・上限2.5bb",chip:"レーキ 10%・上限2.5bb"},nl50:{label:"NL50(5%・上限4bb)",chip:"NL50 レーキ 5%・上限4bb"},nl500:{label:"NL500(4%・上限1bb)",chip:"NL500 レーキ 4%・上限1bb"}};
 let RK=RAKES.r0, RKEY="r0";
 try{ const k=localStorage.getItem("nagi-rake"); if(k&&RAKES[k]) RKEY=k; }catch(e){}
+// プリフロップだけ先に読み、フロップ・ターンは必要になった時に読む
+const DATA={}, DONE={};
+function setMode(m){ mode=m; document.querySelectorAll("#modes button").forEach(x=>x.setAttribute("aria-pressed",x.dataset.m===m?"true":"false")); }
+function status(){ const p=[]; if(FLOP) p.push(`フロップ ${FLOP.length}`); if(TURN) p.push(`ターン ${new Set(TURN.map(x=>x.flop)).size}`); $("rakestatus").textContent=p.join(" · "); $("rakestatus").hidden=!p.length; }
+function apply(kind,d){ if(kind==="flop"){ FLOP=d; $("mflop").disabled=d===null&&DONE["flop_"+RKEY]; } else { TURN=d; $("mturn").disabled=d===null&&DONE["turn_"+RKEY]; } status(); }
+function getData(kind){
+  const k=RKEY, key=kind+"_"+k;
+  if(!DATA[key]) DATA[key]=fetch(`${key}.json`).then(r=>r.ok?r.json():null).then(d=>{ DONE[key]=1; return d&&d.length?d:null; })
+    .catch(()=>{ delete DATA[key]; return null; });
+  return DATA[key].then(d=>{ if(RKEY===k) apply(kind,d); return d; });
+}
+function prefetch(){ if(mode!=="mix"&&mode!=="weak") return; if(!FLOP&&!DONE["flop_"+RKEY]) getData("flop"); else if(!TURN&&!DONE["turn_"+RKEY]) getData("turn"); }
 function loadRake(k){
   RKEY=k; RK=RAKES[k]; try{ localStorage.setItem("nagi-rake",k); }catch(e){}
   document.querySelectorAll("#rakesel button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.k===k?"true":"false"));
   $("rakechip").textContent=RK.chip;
   $("ctx").textContent="問題を読み込み中…";
-  Promise.all([fetch(`pre_${k}.json`).then(r=>r.json()), fetch(`flop_${k}.json`).then(r=>r.ok?r.json():null).catch(()=>null), fetch(`turn_${k}.json`).then(r=>r.ok?r.json():null).catch(()=>null)]).then(([p,f,t])=>{
-    PRE=p; FLOP=f&&f.length?f:null; $("mflop").disabled=!FLOP;
-    TURN=t&&t.length?t:null; $("mturn").disabled=!TURN;
-    if(!TURN && mode==="turn"){ mode="mix"; document.querySelectorAll("#modes button").forEach(x=>x.setAttribute("aria-pressed",x.dataset.m==="mix"?"true":"false")); }
-    if(!FLOP && mode==="flop"){ mode="mix"; document.querySelectorAll("#modes button").forEach(x=>x.setAttribute("aria-pressed",x.dataset.m==="mix"?"true":"false")); }
-    $("rakestatus").textContent = `フロップ ${FLOP?FLOP.length:0} · ターン ${TURN?new Set(TURN.map(x=>x.flop)).size:0}`;
-    newQ();
+  FLOP=null; TURN=null; $("mflop").disabled=false; $("mturn").disabled=false; status();
+  for(const kind of ["flop","turn"]) if(DONE[kind+"_"+k]) getData(kind);
+  fetch(`pre_${k}.json`).then(r=>r.json()).then(p=>{
+    if(RKEY!==k) return;
+    PRE=p; newQ();
   }).catch(()=>{ $("ctx").textContent="⚠ 読み込み失敗"; });
 }
 document.querySelectorAll("#rakesel button").forEach(b=>b.onclick=()=>loadRake(b.dataset.k));
