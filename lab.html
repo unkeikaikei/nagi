@@ -25,6 +25,8 @@ body{background:var(--bg);color:var(--ink);font-family:var(--body);line-height:1
 h1,h2{font-family:var(--display);font-weight:400;text-wrap:balance;margin:0;letter-spacing:.01em}
 h1{font-size:clamp(2.2rem,7vw,4.2rem);line-height:1.05}
 h2{font-size:clamp(1.4rem,3.6vw,2rem)}
+.soon{display:inline-block;vertical-align:middle;margin-left:10px;padding:2px 10px;border:1px dashed var(--line);border-radius:99px;font-family:var(--body);font-size:.75rem;color:var(--mute);letter-spacing:.04em}
+.off>:not(h2){display:none!important}
 .eyebrow{font-family:var(--mono);font-size:.75rem;letter-spacing:.14em;text-transform:uppercase;color:var(--tide)}
 p{margin:0;max-width:65ch}
 .mute{color:var(--mute)}
@@ -126,8 +128,8 @@ code{font-family:var(--mono);font-size:.85em;background:var(--cell-empty);paddin
 <div class="wrap">
   <header style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap"><h1 style="font-size:1.8rem">ラボ</h1><span class="eyebrow">NAGI · 0 RAKE · HU</span></header>
 
-  <section>
-    <h2>ツリー</h2>
+  <section class="off">
+    <h2>ツリー<span class="soon">準備中</span></h2>
     <div class="acts" id="ds">
       <button data-f="flop.json" style="background:var(--ink);color:var(--bg)">フロップ K♠7♥2♦ · BB vs BTN</button>
       <button data-f="turn.json" style="background:var(--cell-empty);color:var(--ink)">ターン K♠7♥2♦4♣</button>
@@ -190,8 +192,8 @@ code{font-family:var(--mono);font-size:.85em;background:var(--cell-empty);paddin
     </div>
   </section>
 
-  <section>
-    <h2>フロップ</h2>
+  <section class="off">
+    <h2>フロップ<span class="soon">準備中</span></h2>
     <div class="flopmap" id="flopmap"></div>
     <div class="legend" style="flex-direction:row;flex-wrap:wrap;gap:14px"><div><i style="background:var(--sun)"></i>Cベット 33%</div><div><i style="background:var(--a-m)"></i>Cベット 75%</div><div><i style="background:var(--cell-empty)"></i>チェック</div><div><i style="background:var(--a-check)"></i>BBのドンク</div></div>
   </section>
@@ -306,7 +308,9 @@ function go(id){
   getFull(f).then(d=>{if(CUR!==f)return;D=d;path=p.concat(id);render();}).catch(loadFail);
 }
 document.querySelectorAll("#ds button").forEach(b=>b.onclick=()=>load(b.dataset.f));
-load("flop.json");
+// HUのポストフロップ解は再計算まで準備中（BBの範囲が欠けていた古い解）。戻す時は section の class="off" を外し、下を true に
+const HU_POST_READY=false;
+if(HU_POST_READY) load("flop.json");
 
 (function(){
   const FM = [{"flop":"AsAhAd","donk":0.01,"cbet":0.995,"small":0.342,"ev":[0.31,5.69],"sec":92,"expl":1.43},{"flop":"AsJs5h","donk":0.011,"cbet":0.983,"small":0.105,"ev":[1.02,4.98],"sec":184,"expl":1.41},{"flop":"As7s7h","donk":0.064,"cbet":0.629,"small":0.588,"ev":[1.54,4.46],"sec":272,"expl":2.16},{"flop":"KsQh7d","donk":0.192,"cbet":0.509,"small":0.286,"ev":[2.55,3.45],"sec":445,"expl":1.83},{"flop":"Ks8s5s","donk":0.287,"cbet":0.69,"small":0.527,"ev":[2.48,3.52],"sec":141,"expl":2.08},{"flop":"QsJs5s","donk":0.171,"cbet":0.763,"small":0.484,"ev":[2.25,3.75],"sec":144,"expl":1.86},{"flop":"Qs8h2d","donk":0.32,"cbet":0.525,"small":0.265,"ev":[2.7,3.3],"sec":490,"expl":1.58},{"flop":"JsTh2s","donk":0.055,"cbet":0.557,"small":0.212,"ev":[2.34,3.66],"sec":304,"expl":1.56},{"flop":"Js4h2s","donk":0.084,"cbet":0.776,"small":0.678,"ev":[2.19,3.81],"sec":290,"expl":1.32},{"flop":"Ts6h2d","donk":0.024,"cbet":0.772,"small":0.531,"ev":[2.22,3.78],"sec":475,"expl":1.46},{"flop":"9s5h3s","donk":0.041,"cbet":0.724,"small":0.538,"ev":[2.23,3.77],"sec":285,"expl":1.43},{"flop":"7s6s2h","donk":0.146,"cbet":0.684,"small":0.593,"ev":[2.44,3.56],"sec":294,"expl":1.55}];

@@ -36,13 +36,17 @@ nav a{display:flex;align-items:center;gap:6px;padding:8px 12px;border-radius:8px
 nav a:hover{background:rgba(255,255,255,.08);color:#fff}
 nav a:focus-visible{outline:2px solid var(--sun);outline-offset:2px}
 nav a[aria-current="page"]{background:rgba(255,255,255,.06);color:#fff;box-shadow:inset 0 -2px 0 #3fd0c3}
+nav .off{display:flex;align-items:center;justify-content:center;gap:4px;padding:8px 12px;border-radius:8px;color:#4f5a6b;font-weight:500;font-size:.88rem;letter-spacing:.04em;white-space:nowrap;cursor:default}
+nav .off small{font-size:.62rem;opacity:.9}
+.tool.off{opacity:.38;cursor:default;border-style:dashed}.tool.off:hover{transform:none;background:rgba(255,255,255,.04);border-color:rgba(159,231,225,.16)}.tool.off:hover::after{opacity:0}
 nav a i{font-style:normal;font-family:var(--display);font-size:.95rem}
 @media (max-width:560px){
   .logo span{display:none}
   .logo b{font-size:1.15rem}
   .bar-in{gap:10px;height:auto;padding-block:6px}
   nav{display:grid;grid-template-columns:repeat(3,auto);gap:2px;overflow:visible}
-  nav a{justify-content:center;padding:6px 7px;font-size:.76rem;letter-spacing:.02em}
+  nav a,nav .off{justify-content:center;padding:6px 7px;font-size:.76rem;letter-spacing:.02em}
+  nav .off{flex-direction:column;gap:0;line-height:1.15}nav .off small{font-size:.55rem}
 }
 
 /* 本体 */
@@ -80,7 +84,7 @@ iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#080
       <a href="#drill" data-v="drill">ドリル</a>
       <a href="#shiomi" data-v="shiomi">ポストフロップ</a>
       <a href="#choryu" data-v="choryu">プリフロップ</a>
-      <a href="#koseki" data-v="koseki">ハンド履歴</a>
+      <span class="off" aria-disabled="true">ハンド履歴<small>準備中</small></span>
       <a href="#icm" data-v="icm">ICM</a>
       <a href="#lab" data-v="lab">ラボ</a>
     </nav>
@@ -95,7 +99,7 @@ iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#080
         <a class="tool" href="#drill"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/></svg><small>QUIZ</small><h2>ドリル</h2></a>
         <a class="tool" href="#shiomi"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="6" height="12" rx="1.2"/><rect x="9" y="6" width="6" height="12" rx="1.2"/><rect x="15.5" y="6" width="6" height="12" rx="1.2"/></svg><small>BTN·BB</small><h2>ポストフロップ</h2></a>
         <a class="tool" href="#choryu"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg><small>6-MAX</small><h2>プリフロップ</h2></a>
-        <a class="tool" href="#koseki"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h13"/><circle cx="19" cy="12" r="1.3"/></svg><small>REVIEW</small><h2>ハンド履歴</h2></a>
+        <div class="tool off" aria-disabled="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h13"/><circle cx="19" cy="12" r="1.3"/></svg><small>準備中</small><h2>ハンド履歴</h2></div>
         <a class="tool" href="#icm"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 21h8"/></svg><small>MTT</small><h2>ICM</h2></a>
         <a class="tool" href="#lab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4A2 2 0 0 0 19 18l-5-9V3"/><path d="M7.5 15h9"/></svg><small>SOLVER</small><h2>ラボ</h2></a>
       </div>
@@ -115,8 +119,9 @@ function syncTheme(f){
     if(t) r.setAttribute("data-theme",t); else r.removeAttribute("data-theme");
   }catch(e){}
 }
+const OFF={koseki:1}; // 再計算まで準備中
 function show(v){
-  if(!(v in PAGES)) v="home";
+  if(!(v in PAGES)||OFF[v]) v="home";
   home.hidden=v!=="home";
   for(const k in frames) frames[k].hidden=k!==v;
   if(v!=="home" && !frames[v]){
