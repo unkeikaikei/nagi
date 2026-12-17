@@ -83,6 +83,17 @@ button:focus-visible{outline:2px solid var(--tide);outline-offset:2px}
 .c:focus-visible{outline:2px solid var(--tide);outline-offset:-1px;z-index:1}
 
 .acts{display:flex;flex-direction:column;gap:8px}
+.szed{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:2px;padding-top:8px;border-top:1px dashed var(--line2)}
+.szed .szk{font-size:.72rem;color:var(--mute);margin-right:2px}
+.szed.on .szk{color:var(--tide)}
+.szed button,.szed input{font:600 .78rem var(--mono);color:var(--ink);background:var(--panel2);border:1px solid var(--line2);border-radius:999px;padding:4px 10px;cursor:pointer}
+.szed .szc i{font-style:normal;color:var(--mute);margin-left:6px}
+.szed .szc:hover:not([disabled]) i{color:var(--ember)}
+.szed .szc[disabled]{cursor:default}.szed .szc[disabled] i{display:none}
+.szed input{width:4.6em;cursor:text;text-align:center;-moz-appearance:textfield}
+.szed input::-webkit-inner-spin-button,.szed input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.szed .szadd,.szed .szrs{padding:4px 11px}
+.szed .szadd:hover,.szed .szrs:hover,.szed .szc:hover:not([disabled]){border-color:var(--tide)}
 .act{display:grid;grid-template-columns:14px 1fr auto;gap:8px;align-items:center;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:8px 10px;cursor:pointer;font:inherit;color:inherit;text-align:left}
 .act:hover:not([disabled]){border-color:var(--tide)}
 .act[disabled]{cursor:default;opacity:.8}
@@ -259,9 +270,15 @@ const SPOTS=[{k:"six_btn25_bb",l:"BTN 2.5"},{k:"hu",l:"HU"}];
 let SPK="hu", SP=null;const SPC={};
 const CFG_DEF={stack:100,turn:[0.75],river:[0.75],raise:[1.0],rake:0,cap:0};
 let CFG=JSON.parse(JSON.stringify(CFG_DEF));try{const c=JSON.parse(localStorage.getItem("nagi-shiomi-cfg")||"null");if(c)CFG=Object.assign(CFG,c)}catch(e){}
-const CFG_OPT={stack:[40,60,100,150,200],turn:[0.25,0.33,0.5,0.75,1,1.5],river:[0.25,0.33,0.5,0.75,1,1.5,2],raise:[0.5,0.75,1],rake:[0,0.025,0.05],cap:[0,1,3]};
+const CFG_OPT={stack:[40,60,100,150,200],turn:[0.1,0.25,0.33,0.5,0.75,1,1.5],river:[0.1,0.25,0.33,0.5,0.75,1,1.5,2],raise:[0.5,0.75,1],rake:[0,0.025,0.05],cap:[0,1,3]};
 const cfgSig=()=>[CFG.stack,CFG.turn.join("_"),CFG.river.join("_"),CFG.raise.join("_"),CFG.rake,CFG.cap].join(",");
 const LOCKS={};let LE=null;
+// per-node bet/raise sizes (turn & river), scoped to spot + flop + flop line: {scope:{"street:path":{street,path,sizes}}}
+let NS={};try{NS=JSON.parse(localStorage.getItem("nagi-shiomi-ns")||"{}")||{}}catch(e){}
+const nsScope=acts=>`${SPK}|${PK.flop}|${acts.join(".")}`;
+const nsList=acts=>Object.values(NS[nsScope(acts)]||{});
+const nsSig=acts=>nsList(acts).map(o=>o.street+":"+o.path.join(".")+"="+o.sizes.join("_")).sort().join(";");
+const nsSave=()=>{try{localStorage.setItem("nagi-shiomi-ns",JSON.stringify(NS))}catch(e){}};
 const MES={on:false,hero:1,fold:0,bet:0};
 const mesSig=()=>MES.on?`mes${MES.hero},${MES.fold},${MES.bet}`:"";
 let IDX=[], PRE=null, PK=null, line=[], sel=null, tmode="lead";
@@ -437,13 +454,13 @@ function turnReq(flopActs,turn,depth){
   for(const a of flopActs){const n=PK.nodes[id],lab=n.a[a];if(lab!=="Check"&&lab!=="Fold"&&lab!=="Call")x=Math.max(x,amt(lab));id=n.ch[a]}
   const ranges=[0,1].map(p=>{const w=new Array(1326).fill(0);PK.hands[p].forEach((h,i)=>{w[comboIx(h.slice(0,2),h.slice(2))]=r[p][i]});return w});
   return {board:PK.flop+turn,ranges,iters:depth?400:240,target:depth?0.5:1.0,depth,locks:lk,partial:depth&&!MES.on?PREVIEW_AT:0,...(depth&&MES.on?{mes:{hero:MES.hero,fold:MES.fold,bet:MES.bet}}:{}),
-    cfg:{pot:POT0+2*x,stack:Math.max(0.5,stk()-x),bet_sizes:[CFG.turn,CFG.turn],raise_sizes:[CFG.raise,CFG.raise],max_bets:SP?SP.max_bets:SPOT.max_bets,allin_threshold:0.67,add_allin:true,street_bets:[[CFG.river,CFG.river]],rake:CFG.rake,rake_cap:CFG.cap}};
+    cfg:{pot:POT0+2*x,stack:Math.max(0.5,stk()-x),bet_sizes:[CFG.turn,CFG.turn],raise_sizes:[CFG.raise,CFG.raise],max_bets:SP?SP.max_bets:SPOT.max_bets,allin_threshold:0.67,add_allin:true,street_bets:[[CFG.river,CFG.river]],rake:CFG.rake,rake_cap:CFG.cap,node_sizes:nsList(flopActs)}};
 }
 const full={}, fullOrder=[], summ={};
 const stk=()=>CFG.stack-OPEN;
 const baseKey=(acts,turn)=>`${PK.flop}|${acts.join(".")}|${turn}`;
 const lockSig=bk=>Object.keys(LOCKS[bk]||{}).sort().map(k=>k+":"+Array.from(LOCKS[bk][k].g,v=>Math.round(v*100)).join("")).join(";");
-const keyOf=(acts,turn)=>`${baseKey(acts,turn)}|${cfgSig()}`;
+const keyOf=(acts,turn)=>`${baseKey(acts,turn)}|${cfgSig()}|${nsSig(acts)}`;
 const fullKey=(acts,turn)=>`${keyOf(acts,turn)}|${lockSig(baseKey(acts,turn))}|${mesSig()}`;
 function summaryOf(T){const r=T.nodes[0];const ci=r.a.indexOf("Check");const lead=1-(r.s[ci]??0);let ip=null;if(ci>=0&&r.ch[ci]>=0&&!T.nodes[r.ch[ci]].cards){const n1=T.nodes[r.ch[ci]];ip=1-(n1.s[n1.a.indexOf("Check")]??0)}return {lead,ipbet:ip}}
 function getFull(acts,turn){
@@ -461,7 +478,7 @@ function getFull(acts,turn){
 }
 let bgKey=null;
 function startTable(acts){
-  const k=`${PK.flop}|${acts.join(".")}|${cfgSig()}`;if(bgKey===k)return;bgKey=k;bgQ.length=0;
+  const k=`${PK.flop}|${acts.join(".")}|${cfgSig()}|${nsSig(acts)}`;if(bgKey===k)return;bgKey=k;bgQ.length=0;
   const flop=PK.board, st=stab(flop), seen=new Set(), order=[];
   for(const c of ALLC){if(flop.includes(c)||seen.has(c))continue;const orbit=st.map(p=>permCard(c,p));orbit.forEach(x=>seen.add(x));order.push({c,orbit})}
   // strong-looking cards first so the table is interesting early
@@ -500,12 +517,12 @@ function replay(){
   const turn=line[i].c;pos.push({card:turn,li:i});i++;
   const job=getFull(facts,turn),bk=baseKey(facts,turn);
   if(job.state==="err"||!job.T)return {pos,cur:{kind:"solving",job,key:fullKey(facts,turn)}};
-  VJ=job;const T=job.T,b4=[...PK.board,turn];let id=0;const tp=[];
+  VJ=job;const T=job.T,b4=[...PK.board,turn];let id=0;const tp=[],ta=[];
   while(true){
-    const n=solvedNode(T,id,b4,"turn");n.bk=bk;n.tpath=tp.slice();n.mes=T.mes;pos.push({node:n,li:i,street:"turn"});
+    const n=solvedNode(T,id,b4,"turn");n.bk=bk;n.tpath=tp.slice();n.sst=0;n.spath=ta.slice();n.facts=facts;n.mes=T.mes;pos.push({node:n,li:i,street:"turn"});
     if(i>=line.length)return {pos,cur:{kind:"node",node:n}};
     const a=line[i].a,g=n.go[a];i++;pos[pos.length-1].act=a;
-    tp.push(a);
+    tp.push(a);ta.push(a);
     if(g.t==="next"){id=g.id;continue}
     if(g.t==="end")return {pos,cur:{kind:"end",why:g.why}};
     // river
@@ -513,9 +530,9 @@ function replay(){
     const rc=line[i].c;pos.push({card:rc,li:i});i++;
     const b5=[...b4,rc];let rid=riverRoot(T,g.chance,b4,rc);tp.push(T.nodes[g.chance].ch.indexOf(rid));
     while(true){
-      const m=solvedNode(T,rid,b5,"river");m.bk=bk;m.tpath=tp.slice();m.mes=T.mes;pos.push({node:m,li:i,street:"river"});
+      const m=solvedNode(T,rid,b5,"river");m.bk=bk;m.tpath=tp.slice();m.sst=1;m.spath=ta.slice();m.facts=facts;m.mes=T.mes;pos.push({node:m,li:i,street:"river"});
       if(i>=line.length)return {pos,cur:{kind:"node",node:m}};
-      const a2=line[i].a,g2=m.go[a2];i++;pos[pos.length-1].act=a2;tp.push(a2);
+      const a2=line[i].a,g2=m.go[a2];i++;pos[pos.length-1].act=a2;tp.push(a2);ta.push(a2);
       if(g2.t==="next"){rid=g2.id;continue}
       return {pos,cur:{kind:"end",why:g2.why}};
     }
@@ -691,7 +708,7 @@ function renderCfg(){
     box.onclick=e=>{const b=e.target.closest("button");if(!b)return;const v=+b.dataset.v;
       if(multi){let a=CFG[k].slice();if(a.includes(v)){if(a.length===1)return;a=a.filter(x=>x!==v)}else{if(a.length>=3)a.shift();a.push(v)}CFG[k]=a.sort((x,y)=>x-y)}else CFG[k]=v;
       try{localStorage.setItem("nagi-shiomi-cfg",JSON.stringify(CFG))}catch(e){}
-      for(const x in LOCKS)delete LOCKS[x];LE=null;bgKey=null;bgQ.length=0;renderCfg();render()}});
+      for(const x in LOCKS)delete LOCKS[x];NS={};nsSave();LE=null;bgKey=null;bgQ.length=0;renderCfg();render()}});
   const def=cfgSig()===[CFG_DEF.stack,CFG_DEF.turn.join("_"),CFG_DEF.river.join("_"),CFG_DEF.raise.join("_"),CFG_DEF.rake,CFG_DEF.cap].join(",");
   $("cfgcur").textContent=`${CFG.stack}bb ・ ターン ${CFG.turn.map(pct).join("/")} ・ リバー ${CFG.river.map(pct).join("/")} ・ レイズ ${CFG.raise.map(pct).join("/")} ・ レーキ ${CFG_LBL.rake(CFG.rake)}${CFG.rake&&CFG.cap?"（上限"+CFG.cap+"bb）":""}${def?"":" ✎"}`;
 }
@@ -707,6 +724,30 @@ function renderActs(n,m){
     b.onclick=()=>{line.push({a:k});sel=null;LE=null;render()};
     box.appendChild(b);
   });
+  if((n.street==="turn"||n.street==="river")&&n.spath&&!n.mes)box.appendChild(sizeEditor(n));
+}
+// bet / raise sizes of this node (% pot; raises: % of the pot after calling)
+function sizeEditor(n){
+  const facing=n.a.includes("Fold"),def=facing?CFG.raise:(n.street==="turn"?CFG.turn:CFG.river);
+  const sc=nsScope(n.facts),key=n.sst+":"+n.spath.join("."),ov=NS[sc]&&NS[sc][key],cur=ov?ov.sizes:def;
+  const set=a=>{
+    a=[...new Set(a.map(v=>Math.round(v*1000)/1000))].sort((x,y)=>x-y);
+    const t=NS[sc]=NS[sc]||{};
+    // sizes here change the child order below, so overrides and locks further down this line are dropped
+    for(const k in t){const o=t[k];if(o.path.length>n.spath.length&&n.spath.every((v,i)=>o.path[i]===v))delete t[k]}
+    if(!a.length||a.join("_")===def.join("_"))delete t[key];else t[key]={street:n.sst,path:n.spath.slice(),sizes:a};
+    if(!Object.keys(t).length)delete NS[sc];nsSave();
+    const pre=`${PK.flop}|${n.facts.join(".")}|`;for(const k in LOCKS)if(k.startsWith(pre))delete LOCKS[k];
+    LE=null;bgKey=null;bgQ.length=0;render()};
+  const d=document.createElement("div");d.className="szed"+(ov?" on":"");
+  d.innerHTML=`<span class="szk">${facing?"レイズ":"ベット"}</span>`+cur.map(v=>`<button class="szc" data-v="${v}" ${cur.length<2?"disabled":""}>${Math.round(v*100)}%<i>×</i></button>`).join("")+
+    (cur.length<4?`<input class="szin" type="number" inputmode="decimal" min="1" max="500" step="1" placeholder="%" aria-label="%"><button class="szadd" aria-label="+">+</button>`:"")+
+    (ov?`<button class="szrs" aria-label="↺">↺</button>`:"");
+  d.querySelectorAll(".szc").forEach(b=>b.onclick=()=>{if(cur.length>1)set(cur.filter(v=>v!==+b.dataset.v))});
+  const inp=d.querySelector(".szin"),add=()=>{const v=parseFloat(inp.value);if(!(v>=1&&v<=500))return inp.focus();set([...cur,v/100])};
+  if(inp){d.querySelector(".szadd").onclick=add;inp.onkeydown=e=>{if(e.key==="Enter")add()}}
+  const rs=d.querySelector(".szrs");if(rs)rs.onclick=()=>set(def);
+  return d;
 }
 function renderHand(n){
   const h=$("hand");
