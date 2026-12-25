@@ -269,7 +269,7 @@ const $=id=>document.getElementById(id);
 let PLAYER=["BB","BTN"];const POS=["OOP","IP"];
 let POT0=6, STACK=97, OPEN=3;
 const SPOT={max_bets:2};
-const SPOTS=[{k:"six_btn25_bb_v2",l:"BTN 2.5"},{k:"hu",l:"HU",off:"準備中"}];
+const SPOTS=[{k:"six_btn25_bb_v3",l:"BTN 2.5 レーキなし・暫定"},{k:"hu",l:"HU",off:"準備中"}];
 let SPK="hu", SP=null;const SPC={};
 const CFG_DEF={stack:100,turn:[0.75],river:[0.75],raise:[1.0],rake:0,cap:0};
 let CFG=JSON.parse(JSON.stringify(CFG_DEF));try{const c=JSON.parse(localStorage.getItem("nagi-shiomi-cfg")||"null");if(c)CFG=Object.assign(CFG,c)}catch(e){}
@@ -829,7 +829,7 @@ async function pickFlop(f,keepDisp){if(!keepDisp)DISP=null;if(!keepDisp&&window.
     line=[];drawSeg();if(PK)await pickFlop(PK.flop,true);
   };
   seg.onclick=e=>{const b=e.target.closest("button");if(b&&!b.disabled&&b.dataset.k&&b.dataset.k!==SPK)window.__nagiSpot(b.dataset.k)};
-  let spk="six_btn25_bb_v2";try{const s=localStorage.getItem("nagi-shiomi-spot");if(s&&SPOTS.some(x=>x.k===s&&!x.off))spk=s}catch(e){}
+  let spk="six_btn25_bb_v3";try{const s=localStorage.getItem("nagi-shiomi-spot");if(s&&SPOTS.some(x=>x.k===s&&!x.off))spk=s}catch(e){}
   await window.__nagiSpot(spk);
   $("pickcount").textContent=`${IDX.length.toLocaleString()} ボード`;
   $("randf").onclick=()=>{const f=IDX[Math.floor(Math.random()*IDX.length)].flop;DISP=null;pickFlop(f)};
