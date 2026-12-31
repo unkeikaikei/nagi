@@ -33,9 +33,9 @@ function rngOf(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) h
 const FLOOR = 0.02, DEAD = 0.005, NOISE = 0.02;
 // spot: {pot, stack, rake:[rate,cap], turn:[..], river:[..], raise:[..], max_bets, WL:[{label:weight}]x2}
 let UID = 0;
-function deal(spot, flop, tree, hero, rnd, keep) {
+function deal(spot, flop, tree, hero, rnd, keep, held) {
   const W = tree.hands.map((hs, p) => Float32Array.from(hs, h => spot.WL[p][label(h.slice(0, 2), h.slice(2))] || 0));
-  const hh = pick(W[hero], rnd), mine = tree.hands[hero][hh], bad = new Set(cardsOf(mine));
+  const mine = held || tree.hands[hero][pick(W[hero], rnd)], bad = new Set(cardsOf(mine));
   const vil = 1 - hero, vw = W[vil].map((w, i) => bad.has(tree.hands[vil][i].slice(0, 2)) || bad.has(tree.hands[vil][i].slice(2)) ? 0 : w);
   const theirs = tree.hands[vil][pick(vw, rnd)];
   const hands = []; hands[hero] = mine; hands[vil] = theirs;
@@ -127,6 +127,84 @@ function futures(H) {
   go(H, 1); return out.sort((a, b) => b.pr - a.pr);
 }
 
+// ---------- preflop (6-max tree with every seat's strategy and per-hand action EVs)
+// The other seats are ranges, not dealt hands: each action is drawn from the range that is left.
+const CLS = []; for (let r = 0; r < 13; r++) for (let c = 0; c < 13; c++) CLS.push(r === c ? RANKS[r] + RANKS[r] : r < c ? RANKS[r] + RANKS[c] + "s" : RANKS[c] + RANKS[r] + "o");
+const CIX = Object.fromEntries(CLS.map((x, i) => [x, i]));
+const clsOf = h => CIX[label(h.slice(0, 2), h.slice(2))];
+const combosOf = dead => { const d = new Set(dead), o = []; for (let i = 0; i < 52; i++) for (let j = i + 1; j < 52; j++) if (!d.has(ALLC[i]) && !d.has(ALLC[j])) o.push(ALLC[i] + ALLC[j]); return o; };
+const STACK = 100, FULLSPOT = "BTN Open 2.5/SB Fold/BB Call";
+// table: "duel" = BTN opens against BB (goes on to the flop), "all" = any seat, every line
+function dealPre(pre, flop, seat, table, rnd, keep) {
+  return { uid: ++UID, seed: String(rnd()), pre, table, keep: !!keep, flop, seat, hand: null, id: 0, bets: [0, 0, 0, 0, 0.5, 1], out: [0, 0, 0, 0, 0, 0], w: pre.pos.map(() => new Float32Array(169).fill(1)), line: [], end: null, flopNext: false };
+}
+const pnode = P => P.pre.nodes[P.id];
+const prow = P => { const n = pnode(P), c = clsOf(P.hand); return { p: n.p, a: n.a, strat: n.a.map((_, k) => n.s[k * 169 + c] / 100), ev: n.a.map((_, k) => n.q[k * 169 + c] / 1000) }; };
+const clonePre = P => ({ ...P, bets: P.bets.slice(), out: P.out.slice(), w: P.w.slice(), line: P.line.slice() });
+const potPre = P => P.bets.reduce((a, b) => a + b, 0);
+function actPre(P, k) {
+  const n = pnode(P), p = n.p, a = n.a[k], top = Math.max(...P.bets), w = new Float32Array(169); let t = 0;
+  for (let i = 0; i < 169; i++) { w[i] = P.w[p][i] * n.s[k * 169 + i] / 100; t += w[i]; }
+  if (t > 1e-6) P.w[p] = w;
+  P.line.push({ p, a });
+  if (a === "Fold" && p === P.seat) { P.out[p] = 1; P.end = { kind: "fold", folder: p, win: -1, pot: potPre(P) }; return P; }
+  if (a === "Fold") P.out[p] = 1; else P.bets[p] = a === "Call" ? top : a === "All-in" ? STACK : amt(a);
+  const ch = n.ch[k], live = P.out.map((x, i) => x ? -1 : i).filter(i => i >= 0);
+  if (ch >= 0) { P.id = ch; return P; }
+  if (ch === -2) { P.end = { kind: "stop", pot: potPre(P) }; return P; }
+  if (a === "Fold") { const b = P.bets.slice().sort((x, y) => y - x); P.end = { kind: "fold", folder: p, win: live.length === 1 ? live[0] : -1, pot: potPre(P) - (b[0] - b[1]) }; if (live.length > 1) P.end = { kind: "stop", pot: potPre(P) }; return P; }
+  // a call closes the betting; seats behind it have no cold call in this solution and are out
+  const other = P.line.slice().reverse().find(x => x.p !== p && x.a !== "Fold").p;
+  P.vs = p === P.seat ? other : p;
+  if (Math.max(...P.bets) >= STACK) P.end = { kind: "allin", pot: potPre(P) };
+  else if (P.line.map(x => P.pre.pos[x.p] + " " + x.a).join("/").endsWith(FULLSPOT) && P.line.slice(0, 3).every(x => x.a === "Fold")) P.flopNext = true;
+  else P.end = { kind: "stop", pot: potPre(P) };
+  return P;
+}
+// a seat other than the player acts. dead = the player's cards (they thin out the ranges)
+function seatActs(P) {
+  const n = pnode(P), rnd = rngOf(P.seed + "|" + P.line.map(x => x.a).join(",")), N1 = new Float32Array(169);
+  const dead = P.hand ? cardsOf(P.hand) : []; for (const h of combosOf(dead)) N1[clsOf(h)]++;
+  const f = n.a.map((_, k) => { if (n.ch[k] === -2) return 0; let t = 0; for (let i = 0; i < 169; i++) t += N1[i] * P.w[n.p][i] * n.s[k * 169 + i] / 100; return t; });
+  const name = P.pre.pos[n.p], duel = P.table === "duel", go = k => actPre(P, k), fold = n.a.indexOf("Fold");
+  if (duel && P.line.length < 5) {                       // script the opening: folds to BTN, BTN opens, SB out
+    if (name === "UTG" || name === "HJ" || name === "CO" || name === "SB") return go(fold);
+    if (name === "BTN") return go(1);
+  }
+  if (P.keep && duel) {
+    f[fold] = 0;                                          // the opponent plays on; the flop comes more often than a 3-bet
+    if (name === "BB" && P.line.length === 5) f[2] *= 0.4;
+  }
+  return go(f.some(x => x > 0) ? pick(f, rnd) : fold);
+}
+// a spot worth asking: the solution must offer the call that real poker offers
+const fairPre = P => { const n = pnode(P); return Math.max(...P.bets) <= 1 || n.a.includes("Call"); };
+function autoPre(P) {
+  while (!P.end && !P.flopNext && pnode(P).p !== P.seat) seatActs(P);
+  if (P.hand && !P.end && !P.flopNext && !fairPre(P)) P.end = { kind: "stop", pot: potPre(P) };
+  if (!P.end && !P.flopNext && !P.hand) {
+    // the player's hand: by combo count, with clear folds dealt less often
+    const n = pnode(P), hs = combosOf(cardsOf(P.flop)), rnd = rngOf(P.seed + "|hand"), f = n.a.indexOf("Fold");
+    const v = CLS.map((_, i) => { let b = -1e9; for (let k = 0; k < n.a.length; k++) if (k !== f) b = Math.max(b, n.q[k * 169 + i]); return n.s[f * 169 + i] < 50 ? 1 : b - n.q[f * 169 + i] > -100 ? 0.4 : 0.03; });
+    P.hand = hs[pick(hs.map(h => v[clsOf(h)]), rnd)];
+  }
+  return P;
+}
+const optionsPre = P => { const n = pnode(P); return n.a.map((_, k) => k).filter(k => n.ch[k] !== -2 || n.f[k] >= 0.001); };
+// hand shown for an opponent once the hand is over, drawn from what its range has become
+function reveal(P, p, dead) { const hs = combosOf([...cardsOf(P.hand), ...dead]), w = hs.map(h => P.w[p][clsOf(h)]); return w.some(x => x > 0) ? hs[pick(w, rngOf(P.seed + "|show"))] : null; }
+const inFlopRange = (P, spot, hero) => (spot.WL[hero][CLS[clsOf(P.hand)]] || 0) > 0;
+
+// 13x13 view of the current decision: w = share of each class still in range, s[a*169+i]
+function gridPre(P) { const n = pnode(P); return { a: n.a, w: Float32Array.from(P.w[n.p]), s: Float32Array.from(n.s, x => x / 100), me: clsOf(P.hand) }; }
+function grid(H) {
+  const n = node(H), hs = H.tree.hands[n.p], L = hs.length, na = n.a.length, w = new Float32Array(169), c = new Float32Array(169), s = new Float32Array(169 * na);
+  for (const h of combosOf(board(H))) c[clsOf(h)]++;
+  hs.forEach((h, i) => { const k = clsOf(h), r = H.range[n.p][comboIx(h.slice(0, 2), h.slice(2))]; w[k] += r; for (let a = 0; a < na; a++) s[a * 169 + k] += r * n.s[a * L + i]; });
+  for (let k = 0; k < 169; k++) { if (w[k] > 0) for (let a = 0; a < na; a++) s[a * 169 + k] /= w[k]; w[k] = c[k] ? w[k] / c[k] : 0; }
+  return { a: n.a, w, s, me: clsOf(H.hands[n.p]) };
+}
+
 // ---- showdown
 function strength(cs) {
   const r = cs.map(c => RK.indexOf(c[0])), cnt = new Array(13).fill(0); r.forEach(x => cnt[x]++);
@@ -154,5 +232,5 @@ const compare = H => cmpS(made(H, H.hero), made(H, 1 - H.hero));
 // ---- grading: EV given up as a share of the pot in play; 0 perfect, 1 good, 2 close, 3 miss
 function grade(loss, freq, pot) { const x = loss / pot; return x < 0.001 || freq >= 0.5 ? 0 : x < 0.01 ? 1 : x < 0.045 ? 2 : 3; }
 
-G.NagiHand = { RANKS, SUITS, cardsOf, PERMS, permCard, label, comboIx, boardWeights, packTree, solvedTree, deal, board, node, row, act, nextReq, enter, swap, lineKey, villain, auto, freq, options, futures, rngOf, clone, strength, cmpS, made, MADE, grade, pick, amt, isBet };
+G.NagiHand = { CLS, clsOf, dealPre, pnode, prow, clonePre, potPre, actPre, autoPre, fairPre, optionsPre, reveal, inFlopRange, gridPre, grid, RANKS, SUITS, cardsOf, PERMS, permCard, label, comboIx, boardWeights, packTree, solvedTree, deal, board, node, row, act, nextReq, enter, swap, lineKey, villain, auto, freq, options, futures, rngOf, clone, strength, cmpS, made, MADE, grade, pick, amt, isBet };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -75,7 +75,7 @@ h1{font-family:var(--display);font-weight:400;font-size:1.6rem;margin:0;letter-s
 .num{font-family:var(--mono);font-variant-numeric:tabular-nums}
 @media (max-width:520px){.wrow{grid-template-columns:minmax(0,1fr) 5em 3em}.wrow span:last-child{display:none}}
 .note{font-size:.8rem;color:var(--mute)}
-@media (max-width:520px){.card{width:46px;height:64px;font-size:1.15rem}.card.hole{width:56px;height:78px;font-size:1.4rem}.bar{grid-template-columns:6em 1fr 3.4em 5em}}
+@media (max-width:520px){.card{width:46px;height:64px;font-size:1.15rem}.card.hole{width:56px;height:78px;font-size:1.4rem}.bar{grid-template-columns:7.3em 1fr 3.4em 5em}.bar span{white-space:nowrap}}
 .rules{display:flex;flex-wrap:wrap;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px 12px;font-size:.88rem}
 .rules summary{cursor:pointer;display:flex;gap:6px;flex-wrap:wrap;align-items:center;list-style:none}
 .rules summary::-webkit-details-marker{display:none}
@@ -111,7 +111,14 @@ h1{font-family:var(--display);font-weight:400;font-size:1.6rem;margin:0;letter-s
 .solve i{position:absolute;inset:0 auto 0 0;background:var(--tide);opacity:.28;transition:width .3s}.solve span{position:relative}
 .answers .again{background:var(--line2,#283344)}
 .hsum{display:flex;gap:6px 14px;align-items:baseline;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:12px}.hsum b{font-size:1.15rem}.hsum .num{margin-left:auto}
-.hrow{display:grid;grid-template-columns:12px 4.6em 1fr auto;gap:8px;align-items:center;font-size:.88rem;margin-top:6px}.hrow i{width:12px;height:12px;border-radius:3px}
+.hrow{display:grid;grid-template-columns:12px 6.2em 1fr auto 1em;gap:8px;align-items:center;font:inherit;font-size:.88rem;width:100%;text-align:left;color:var(--ink);background:none;border:0;padding:7px 0;cursor:pointer}.hrow .re{color:var(--mute)}.hrow:hover .re{color:var(--tide)}
+.seats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;width:min(420px,78vw)}
+.seats i{font-style:normal;border-radius:9px;background:rgba(255,255,255,.08);padding:5px 0 4px;display:flex;flex-direction:column;align-items:center;line-height:1.25}
+.seats b{font-size:.72rem;font-weight:500;opacity:.75}.seats span{font-family:var(--mono);font-size:.88rem;min-height:1.25em}.seats .out{opacity:.35}.seats .me{background:rgba(63,208,195,.24);box-shadow:inset 0 0 0 1.5px var(--tide)}
+#rgrid summary{cursor:pointer;font-size:.88rem;color:var(--mute);padding:4px 0}
+#rcells{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:1px;margin-top:6px;max-width:520px}
+#rcells i{position:relative;aspect-ratio:1;background:var(--empty,#151c27);border-radius:2px;overflow:hidden;font-style:normal}#rcells u{position:absolute;left:0;right:0;bottom:0}
+#rcells b{position:relative;z-index:1;font:700 clamp(.46rem,1.7vw,.7rem)/1.5 var(--mono);padding-left:2px;color:#fff;text-shadow:0 1px 2px #000}#rcells .no b{opacity:.35}#rcells .me{outline:2px solid #fff;outline-offset:-1px;z-index:2}.hrow i{width:12px;height:12px;border-radius:3px}
 .nextrow{display:flex;gap:8px;justify-content:flex-end}
 #sameflop{border:1px solid var(--line);background:none;color:var(--ink);border-radius:12px;padding:10px 16px;font:inherit;cursor:pointer}
 @media (max-width:520px){.hand5 #board{gap:6px}.hand5 .table{padding:16px 12px;gap:11px}.hand5 .answers{grid-template-columns:repeat(auto-fit,minmax(96px,1fr))}}
@@ -141,7 +148,7 @@ h1{font-family:var(--display);font-weight:400;font-size:1.6rem;margin:0;letter-s
   <div class="rules" id="rules"><span class="chip rk" id="rakechip">レーキ 0%（なし）</span><span class="chip">HU</span><span class="chip">100bb</span><span class="chip" id="rakestatus"></span></div>
   <div class="modes" id="modes">
     <button data-m="mix" aria-pressed="true">ミックス</button>
-    <button data-m="hand">フロップ→リバー</button>
+    <button data-m="hand">プリフロップ→リバー</button>
     <button data-m="flop" id="mflop" disabled>フロップ<small>準備中</small></button>
     <button data-m="turn" id="mturn" disabled>ターン<small>準備中</small></button>
     <button data-m="hu">HUプリフロップ</button>
@@ -151,9 +158,11 @@ h1{font-family:var(--display);font-weight:400;font-size:1.6rem;margin:0;letter-s
   </div>
 
   <div class="hbar" id="hbar" hidden>
-    <span class="mute num">BTN 2.5 vs BB · NL25 · 100bb</span>
-    <div class="seg" id="hseat" role="group" aria-label="ポジション"><button data-v="both">両方</button><button data-v="btn">BTN</button><button data-v="bb">BB</button></div>
+    <span class="mute num">6max · NL25 · 100bb</span>
+    <div class="seg" id="hfrom" role="group" aria-label="開始"><button data-v="pre">プリフロップから</button><button data-v="flop">フロップから</button></div>
+    <div class="seg" id="hseat" role="group" aria-label="ポジション"><button data-v="both">BTN vs BB</button><button data-v="btn">BTN</button><button data-v="bb">BB</button><button data-v="all">全席</button></div>
     <div class="seg" id="hkeep" role="group" aria-label="相手のフォールド"><button data-v="1">リバーまで</button><button data-v="0">相手フォールドあり</button></div>
+    <div class="seg" id="hauto"><button data-v="1">自動で次へ</button></div>
   </div>
 
   <div class="table">
@@ -173,6 +182,7 @@ h1{font-family:var(--display);font-weight:400;font-size:1.6rem;margin:0;letter-s
     <div class="verdict"><b id="vtitle"></b><span id="vsub"></span></div>
     <div class="bars" id="bars"></div>
     <p class="note" id="vnote"></p>
+    <details id="rgrid" hidden><summary>レンジ</summary><div id="rcells"></div></details>
     <div id="handsum" hidden></div>
     <div class="nextrow"><button id="sameflop" hidden>同じフロップ</button><button id="next">次の問題 ⏎</button></div>
   </div>
@@ -195,14 +205,14 @@ h1{font-family:var(--display);font-weight:400;font-size:1.6rem;margin:0;letter-s
 const SUIT={s:"♠",h:"♥",d:"♦",c:"♣"};
 const R="AKQJT98765432";
 const COLORS={Check:"var(--a-check)",Call:"var(--a-call)",Limp:"var(--a-limp)",Fold:"var(--a-fold)","All-in":"var(--a-ai)",Push:"var(--a-m)"};
-function acol(a){ if(COLORS[a]) return COLORS[a]; if(a.startsWith("All-in")) return "var(--a-ai)"; if(a.startsWith("Raise")) return "var(--a-b)"; if(a.startsWith("Bet")) return parseFloat(a.slice(4))<3?"var(--a-s)":"var(--a-m)"; return "var(--a-fold)"; }
-function ajp(a){ return a.replace("Check","チェック").replace("Call","コール").replace("Fold","フォールド").replace("All-in","オールイン").replace("Raise","レイズ").replace("Bet","ベット").replace("Limp","リンプ").replace("Push","オールイン"); }
+function acol(a){ if(COLORS[a]) return COLORS[a]; if(a.startsWith("All-in")) return "var(--a-ai)"; if(a.startsWith("Raise")) return "var(--a-b)"; if(a.startsWith("Open")) return "var(--a-m)"; if(a.startsWith("Bet")) return parseFloat(a.slice(4))<3?"var(--a-s)":"var(--a-m)"; return "var(--a-fold)"; }
+function ajp(a){ return a.replace("Check","チェック").replace("Call","コール").replace("Fold","フォールド").replace("All-in","オールイン").replace("Raise","レイズ").replace("Bet","ベット").replace("Limp","リンプ").replace("Open","オープン").replace("Push","オールイン"); }
 const $=id=>document.getElementById(id);
 let PRE=null, FLOP=null, TURN=null, mode="mix", Q=null, answered=false;
 let S={n:0,ok:0,streak:0,best:0,loss:0,xp:0,hist:[],cat:{},miss:[]};
 try{ const s=JSON.parse(localStorage.getItem("nagi-drill")||"null"); if(s) S=Object.assign(S,s); }catch(e){}
 S.cat=S.cat||{}; S.miss=S.miss||[];
-const CATS={fbb:"フロップ · BB先手",fbtn:"フロップ · BTN (BBチェック後)",husb:"HU · SBの最初",hubb:"HU · BB (オープン/リンプに対して)",pfsb:"プッシュ/フォールド · SB",pfbb:"プッシュ/フォールド · BBのコール",tbb:"ターン · BB先手",tbtn:"ターン · BTN (BBチェック後)",mes:"🎯 搾取（プッシュ/フォールド）",hf:"フロップ→リバー · フロップ",ht:"フロップ→リバー · ターン",hr:"フロップ→リバー · リバー"};
+const CATS={fbb:"フロップ · BB先手",fbtn:"フロップ · BTN (BBチェック後)",husb:"HU · SBの最初",hubb:"HU · BB (オープン/リンプに対して)",pfsb:"プッシュ/フォールド · SB",pfbb:"プッシュ/フォールド · BBのコール",tbb:"ターン · BB先手",tbtn:"ターン · BTN (BBチェック後)",mes:"🎯 搾取（プッシュ/フォールド）",hp:"通し · プリフロップ",hf:"通し · フロップ",ht:"通し · ターン",hr:"通し · リバー"};
 function save(){ try{ localStorage.setItem("nagi-drill",JSON.stringify(S)); }catch(e){} }
 
 function cardHtml(c,hole){ const red=c[1]==="h"||c[1]==="d"; return `<div class="card ${hole?"hole":""} ${red?"red":""}">${c[0]}<small>${SUIT[c[1]]}</small></div>`; }
@@ -335,11 +345,13 @@ function answer(i){
   $("vnote").textContent = Q.kind==="mes" ? `★ = この相手への最適 · ${Q.cls}` : Q.kind==="flop"||Q.kind==="hand" ? "▬ 頻度 · 数字 EV" : (Q.cls?`${Q.cls} · 頻度`:"");
   $("answers").querySelectorAll("button").forEach((b,k)=>{ b.disabled=true; if(k===i) b.classList.add("chosen"); });
   $("hint").hidden=true; prefetch();
+  if(!Q.replay){
   S.n++; if(grade<=1){ S.ok++; S.streak++; S.best=Math.max(S.best,S.streak); } else S.streak=0;
   S.loss+=loss; S.xp+= [20,12,5,1][grade] + Math.min(S.streak,10);
   S.hist.push(grade); if(S.hist.length>60) S.hist.shift();
   const c=S.cat[Q.cat]||(S.cat[Q.cat]={n:0,ok:0,loss:0}); c.n++; if(grade<=1) c.ok++; c.loss+=loss;
   if(grade>=2){ S.miss.unshift({cat:Q.cat,hand:Q.hand.join(""),board:Q.board.join(""),pick:Q.actions[i],best:Q.actions[bestIdx],loss:+loss.toFixed(2),spot:Q.spot}); if(S.miss.length>12) S.miss.pop(); }
+  }
   save(); stats();
   $("next").textContent="次の問題 ⏎";
   if(Q.kind==="hand"){ const end=HandDrill.answered(Q,i,grade,loss); $("next").textContent=end?"次のハンド ⏎":"続ける ⏎"; }
@@ -362,7 +374,7 @@ function stats(){
 const go=()=>mode==="hand"?HandDrill.next():newQ();
 $("next").onclick=go;
 const clearHand=()=>{ answered=false; Q=null; $("result").hidden=true; $("handsum").hidden=true; $("sameflop").hidden=true; $("vtitle").textContent=""; $("vsub").textContent=""; $("bars").innerHTML=""; $("vnote").textContent=""; };
-HandDrill.init({ ajp, card:cardHtml, cols:["var(--good)","var(--tide)","var(--sun)","var(--ember)"], clear:clearHand,
+HandDrill.init({ ajp, acol, card:cardHtml, cols:["var(--good)","var(--tide)","var(--sun)","var(--ember)"], clear:clearHand,
   ask:q=>{ clearHand(); Q=q; offer(); }, show:()=>{ answered=true; $("next").textContent="次のハンド ⏎"; $("result").hidden=false; } });
 $("reset").onclick=()=>{ if($("reset").dataset.arm){ S={n:0,ok:0,streak:0,best:0,loss:0,xp:0,hist:[],cat:{},miss:[]}; save(); stats(); $("reset").textContent="成績をリセット"; delete $("reset").dataset.arm; } else { $("reset").dataset.arm=1; $("reset").textContent="もう一度押すとリセット"; } };
 document.addEventListener("keydown",e=>{
