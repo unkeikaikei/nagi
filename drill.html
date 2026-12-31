@@ -113,6 +113,8 @@ h1{font-family:var(--display);font-weight:400;font-size:1.6rem;margin:0;letter-s
 .hsum{display:flex;gap:6px 14px;align-items:baseline;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:12px}.hsum b{font-size:1.15rem}.hsum .num{margin-left:auto}
 .hrow{display:grid;grid-template-columns:12px 6.2em 1fr auto 1em;gap:8px;align-items:center;font:inherit;font-size:.88rem;width:100%;text-align:left;color:var(--ink);background:none;border:0;padding:7px 0;cursor:pointer}.hrow .re{color:var(--mute)}.hrow:hover .re{color:var(--tide)}
 .seats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;width:min(420px,78vw)}
+.seats.s8{grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;width:min(520px,80vw)}.seats.s8 b{font-size:.66rem}.seats.s8 span{font-size:.8rem}
+.hbar .seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .seats i{font-style:normal;border-radius:9px;background:rgba(255,255,255,.08);padding:5px 0 4px;display:flex;flex-direction:column;align-items:center;line-height:1.25}
 .seats b{font-size:.72rem;font-weight:500;opacity:.75}.seats span{font-family:var(--mono);font-size:.88rem;min-height:1.25em}.seats .out{opacity:.35}.seats .me{background:rgba(63,208,195,.24);box-shadow:inset 0 0 0 1.5px var(--tide)}
 #rgrid summary{cursor:pointer;font-size:.88rem;color:var(--mute);padding:4px 0}
@@ -149,6 +151,7 @@ h1{font-family:var(--display);font-weight:400;font-size:1.6rem;margin:0;letter-s
   <div class="modes" id="modes">
     <button data-m="mix" aria-pressed="true">ミックス</button>
     <button data-m="hand">プリフロップ→リバー</button>
+    <button data-m="mtt">トーナメント</button>
     <button data-m="flop" id="mflop" disabled>フロップ<small>準備中</small></button>
     <button data-m="turn" id="mturn" disabled>ターン<small>準備中</small></button>
     <button data-m="hu">HUプリフロップ</button>
@@ -163,6 +166,12 @@ h1{font-family:var(--display);font-weight:400;font-size:1.6rem;margin:0;letter-s
     <div class="seg" id="hseat" role="group" aria-label="ポジション"><button data-v="both">BTN vs BB</button><button data-v="btn">BTN</button><button data-v="bb">BB</button><button data-v="all">全席</button></div>
     <div class="seg" id="hkeep" role="group" aria-label="相手のフォールド"><button data-v="1">リバーまで</button><button data-v="0">相手フォールドあり</button></div>
     <div class="seg" id="hauto"><button data-v="1">自動で次へ</button></div>
+  </div>
+
+  <div class="hbar" id="tbar" hidden>
+    <span class="mute num">8max · BBアンティ 1bb · レーキなし</span>
+    <div class="seg" id="tstack" role="group" aria-label="スタック"></div>
+    <div class="seg" id="tkind" role="group" aria-label="場面" style="flex-wrap:wrap"></div>
   </div>
 
   <div class="table">
@@ -201,6 +210,7 @@ h1{font-family:var(--display);font-weight:400;font-size:1.6rem;margin:0;letter-s
 
 <script src="hand_core.js"></script>
 <script src="drill_hand.js"></script>
+<script src="drill_mtt.js"></script>
 <script>
 const SUIT={s:"♠",h:"♥",d:"♦",c:"♣"};
 const R="AKQJT98765432";
@@ -212,7 +222,7 @@ let PRE=null, FLOP=null, TURN=null, mode="mix", Q=null, answered=false;
 let S={n:0,ok:0,streak:0,best:0,loss:0,xp:0,hist:[],cat:{},miss:[]};
 try{ const s=JSON.parse(localStorage.getItem("nagi-drill")||"null"); if(s) S=Object.assign(S,s); }catch(e){}
 S.cat=S.cat||{}; S.miss=S.miss||[];
-const CATS={fbb:"フロップ · BB先手",fbtn:"フロップ · BTN (BBチェック後)",husb:"HU · SBの最初",hubb:"HU · BB (オープン/リンプに対して)",pfsb:"プッシュ/フォールド · SB",pfbb:"プッシュ/フォールド · BBのコール",tbb:"ターン · BB先手",tbtn:"ターン · BTN (BBチェック後)",mes:"🎯 搾取（プッシュ/フォールド）",hp:"通し · プリフロップ",hf:"通し · フロップ",ht:"通し · ターン",hr:"通し · リバー"};
+const CATS={fbb:"フロップ · BB先手",fbtn:"フロップ · BTN (BBチェック後)",husb:"HU · SBの最初",hubb:"HU · BB (オープン/リンプに対して)",pfsb:"プッシュ/フォールド · SB",pfbb:"プッシュ/フォールド · BBのコール",tbb:"ターン · BB先手",tbtn:"ターン · BTN (BBチェック後)",mes:"🎯 搾取（プッシュ/フォールド）",mrfi:"MTT · オープン",mvo:"MTT · オープンに対して",mvr:"MTT · 3ベット・オールインに対して",mbl:"MTT · SB vs BB",hp:"通し · プリフロップ",hf:"通し · フロップ",ht:"通し · ターン",hr:"通し · リバー"};
 function save(){ try{ localStorage.setItem("nagi-drill",JSON.stringify(S)); }catch(e){} }
 
 function cardHtml(c,hole){ const red=c[1]==="h"||c[1]==="d"; return `<div class="card ${hole?"hole":""} ${red?"red":""}">${c[0]}<small>${SUIT[c[1]]}</small></div>`; }
@@ -290,6 +300,13 @@ function catScore(c){ const x=S.cat[c]; if(!x||x.n<3) return 0.5; return 1 - x.o
 function newQ(){
   let m=mode;
   if(m==="hand") return;
+  if(m==="mtt"){
+    MttDrill.next((q,seats)=>{ if(mode!=="mtt") return; clearHand(); Q=q;
+      $("spotname").textContent=q.spot; $("board").innerHTML=""; $("pot").textContent=`ポット ${q.pot}bb`; $("pot").hidden=false;
+      $("ctx").innerHTML=seats+(q.text?`<span style="display:block;margin-top:8px">${q.text}</span>`:""); $("hand").innerHTML=q.hand.map(c=>cardHtml(c,true)).join(""); offer();
+    }).catch(()=>{ if(mode==="mtt") $("ctx").textContent="⚠ 読み込み失敗"; });
+    return;
+  }
   if((m==="flop"&&!FLOP)||(m==="turn"&&!TURN)){
     const want=m, k=RKEY; $("ctx").textContent="問題を読み込み中…";
     getData(want).then(d=>{ if(mode!==want||RKEY!==k) return; if(!d) setMode("mix"); newQ(); });
@@ -328,7 +345,7 @@ function answer(i){
   if(Q.kind==="hand"){
     loss=Math.max(0,Math.max(...Q.ev)-Q.ev[i]); grade=NagiHand.grade(loss,Q.strat[i],Q.pot);
     sub=`EVロス ${loss.toFixed(2)}bb · ソルバーの頻度 ${(Q.strat[i]*100).toFixed(0)}%`;
-  } else if(Q.kind==="flop"||Q.kind==="mes"){
+  } else if(Q.kind==="flop"||Q.kind==="mes"||Q.kind==="mtt"){
     const best=Math.max(...Q.ev); loss=Math.max(0,best-Q.ev[i]);
     grade = loss<0.005||Q.strat[i]>=0.5 ? 0 : loss<0.05 ? 1 : loss<0.25 ? 2 : 3;
     sub=Q.kind==="mes"?`EVロス ${loss.toFixed(2)}bb · GTOなら${Q.actions[1]==="Call"?"コール":"プッシュ"} ${(Q.gto*100).toFixed(0)}%`:`EVロス ${loss.toFixed(2)}bb · ソルバーの頻度 ${(Q.strat[i]*100).toFixed(0)}%`;
@@ -342,7 +359,7 @@ function answer(i){
   const order=Q.actions.map((a,k)=>k);
   const bestIdx = Q.kind!=="pre" ? Q.ev.indexOf(Math.max(...Q.ev)) : Q.strat.indexOf(maxf);
   $("bars").innerHTML=order.map(k=>`<div class="bar ${k===bestIdx?"best":""}"><span>${ajp(Q.actions[k])}${k===i?" ←":""}</span><div class="track"><i style="width:${Q.strat[k]*100}%;background:${acol(Q.actions[k])}"></i></div><span class="num">${(Q.strat[k]*100).toFixed(0)}%</span><span class="num">${Q.kind!=="pre"?(Q.ev[k]>=0?"+":"")+Q.ev[k].toFixed(2)+"bb":""}</span></div>`).join("");
-  $("vnote").textContent = Q.kind==="mes" ? `★ = この相手への最適 · ${Q.cls}` : Q.kind==="flop"||Q.kind==="hand" ? "▬ 頻度 · 数字 EV" : (Q.cls?`${Q.cls} · 頻度`:"");
+  $("vnote").textContent = Q.kind==="mes" ? `★ = この相手への最適 · ${Q.cls}` : Q.kind==="mtt" ? `${Q.cls} · ▬ 頻度 · 数字 EV` : Q.kind==="flop"||Q.kind==="hand" ? "▬ 頻度 · 数字 EV" : (Q.cls?`${Q.cls} · 頻度`:"");
   $("answers").querySelectorAll("button").forEach((b,k)=>{ b.disabled=true; if(k===i) b.classList.add("chosen"); });
   $("hint").hidden=true; prefetch();
   if(!Q.replay){
@@ -355,6 +372,7 @@ function answer(i){
   save(); stats();
   $("next").textContent="次の問題 ⏎";
   if(Q.kind==="hand"){ const end=HandDrill.answered(Q,i,grade,loss); $("next").textContent=end?"次のハンド ⏎":"続ける ⏎"; }
+  if(Q.kind==="mtt") MttDrill.answered(Q);
   $("result").hidden=false; $("next").focus({preventScroll:true});
 }
 function stats(){
@@ -373,7 +391,8 @@ function stats(){
 }
 const go=()=>mode==="hand"?HandDrill.next():newQ();
 $("next").onclick=go;
-const clearHand=()=>{ answered=false; Q=null; $("result").hidden=true; $("handsum").hidden=true; $("sameflop").hidden=true; $("vtitle").textContent=""; $("vsub").textContent=""; $("bars").innerHTML=""; $("vnote").textContent=""; };
+const clearHand=()=>{ answered=false; Q=null; $("result").hidden=true; $("handsum").hidden=true; $("sameflop").hidden=true; $("vtitle").textContent=""; $("vsub").textContent=""; $("bars").innerHTML=""; $("vnote").textContent=""; $("rgrid").hidden=true; };
+MttDrill.init({ ajp, acol, hand:concreteHand, next:()=>newQ() });
 HandDrill.init({ ajp, acol, card:cardHtml, cols:["var(--good)","var(--tide)","var(--sun)","var(--ember)"], clear:clearHand,
   ask:q=>{ clearHand(); Q=q; offer(); }, show:()=>{ answered=true; $("next").textContent="次のハンド ⏎"; $("result").hidden=false; } });
 $("reset").onclick=()=>{ if($("reset").dataset.arm){ S={n:0,ok:0,streak:0,best:0,loss:0,xp:0,hist:[],cat:{},miss:[]}; save(); stats(); $("reset").textContent="成績をリセット"; delete $("reset").dataset.arm; } else { $("reset").dataset.arm=1; $("reset").textContent="もう一度押すとリセット"; } };
@@ -386,9 +405,10 @@ document.querySelectorAll("#modes button").forEach(b=>b.onclick=()=>pickMode(b.d
 function pickMode(m){
   const was=mode; setMode(m); const h=m==="hand";
   document.querySelector(".wrap").classList.toggle("hand5",h);
-  $("hbar").hidden=!h; $("rakesel").hidden=h; $("rules").hidden=h;
+  const t=m==="mtt"; $("hbar").hidden=!h; $("tbar").hidden=!t; $("rakesel").hidden=h||t; $("rules").hidden=h||t; if(t) MttDrill.enter();
   if(h){ if(was!=="hand") HandDrill.enter(); return; }
-  if(was==="hand"){ HandDrill.leave(); clearHand(); }
+  if(was==="hand") HandDrill.leave();
+  if(was==="hand"||was==="mtt") clearHand();
   newQ();
 }
 stats();

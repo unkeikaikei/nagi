@@ -36,7 +36,7 @@ h2{font-family:var(--display);font-weight:400;font-size:1rem;margin:0}
 .chip:focus-visible,.act:focus-visible,.rfi:focus-visible,.cell:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 select{font:inherit;font-size:.85rem;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:5px 8px}
 /* RFI strip */
-.rfis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.rfis{display:grid;grid-template-columns:repeat(var(--n,5),minmax(0,1fr));gap:10px}
 .rfi{border:1px solid var(--line);background:var(--bg);border-radius:14px;padding:8px;cursor:pointer;display:flex;flex-direction:column;gap:6px;font:inherit;color:inherit;text-align:left;min-width:0}
 .rfi[aria-current="true"]{border-color:var(--tide);box-shadow:0 0 0 1px var(--tide)}
 .rfi .hd{display:flex;justify-content:space-between;align-items:baseline;gap:4px}
@@ -44,7 +44,7 @@ select{font:inherit;font-size:.85rem;border:1px solid var(--line);background:var
 .rfi .pct{font-family:var(--mono);font-size:.8rem;color:var(--tide)}
 .mg{display:grid;grid-template-columns:repeat(13,1fr);gap:1px;aspect-ratio:1}
 .mg i{display:block;border-radius:1px;background:var(--empty)}
-@media (max-width:700px){.rfis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:700px){.rfis{grid-template-columns:repeat(var(--nm,3),minmax(0,1fr))}.rfis.many{gap:6px}.rfis.many .rfi{padding:5px}.rfis.many .hd{flex-direction:column;gap:0;line-height:1.25}}
 /* main */
 .main{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:16px;align-items:start}
 @media (max-width:860px){.main{grid-template-columns:minmax(0,1fr)}}
@@ -84,11 +84,20 @@ svg.table{width:100%;height:auto;display:block}
 <link rel="stylesheet" href="nagi.css"></head><body>
 <div class="wrap">
   <header>
-    <h1>プリフロップ <small>6-MAX · 100BB</small></h1>
+    <h1>プリフロップ <small id="fmt"></small></h1>
   </header>
 
   <div class="panel row" style="justify-content:space-between">
-    <div class="row" role="group" aria-label="レーキ">
+    <div class="row" role="group" aria-label="種目">
+      <button class="chip" data-g="cash" aria-pressed="true">キャッシュ</button>
+      <button class="chip" data-g="mtt" aria-pressed="false">トーナメント</button>
+    </div>
+    <div class="row" role="group" aria-label="スタック" data-for="mtt" hidden>
+      <span class="note">スタック</span>
+      <span class="row" id="depths"></span>
+      <span class="note">レーキなし · BBアンティ 1bb</span>
+    </div>
+    <div class="row" role="group" aria-label="レーキ" data-for="cash">
       <span class="note">レーキ</span>
       <button class="chip" data-k="r0" aria-pressed="true">なし</button>
       <button class="chip" data-k="nl25" aria-pressed="false">NL25 (5%・上限8bb)</button>
@@ -115,6 +124,8 @@ svg.table{width:100%;height:auto;display:block}
           <select id="sp-kind" aria-label="種類">
             <option value="vsopen">オープンに対して</option>
             <option value="vs3">3ベットされたら</option>
+            <option value="vsai" data-mtt>オールインに対して</option>
+            <option value="vslimp" data-mtt>SBリンプに対して</option>
           </select>
         </div>
         <div class="row">
@@ -137,22 +148,27 @@ svg.table{width:100%;height:auto;display:block}
   </div>
 </div>
 <script>
-const POS=["UTG","HJ","CO","BTN","SB","BB"];
-const STACK=100;
+let POS=["UTG","HJ","CO","BTN","SB","BB"],STACK=100,ANTE=0;
+const DEPTHS=[20]; // calibrated so far
+let GAME="cash";const last={cash:"r0",mtt:"mtt_20"};
 let D=null,KEY="r0",stack=[0],selH=null;
 const cache={};
 function cssv(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim()}
-function color(l){if(l==="Fold")return cssv("--a-fold");if(l==="Call")return cssv("--a-call");if(l==="All-in")return cssv("--a-ai");if(l.startsWith("Open"))return cssv("--a-open");return cssv("--a-raise")}
-function jp(l){if(l==="Fold")return"フォールド";if(l==="Call")return"コール";if(l==="All-in")return"オールイン";const x=l.split(" ")[1];return(l.startsWith("Open")?"オープン ":"レイズ ")+x+"bb"}
-function short(l){if(l==="Fold")return"F";if(l==="Call")return"C";if(l==="All-in")return"AI";return l.split(" ")[1]}
+function color(l){if(l==="Fold")return cssv("--a-fold");if(l==="Call"||l==="Limp"||l==="Check")return cssv("--a-call");if(l==="All-in")return cssv("--a-ai");if(l.startsWith("Open"))return cssv("--a-open");return cssv("--a-raise")}
+function jp(l){if(l==="Fold")return"フォールド";if(l==="Call")return"コール";if(l==="Limp")return"リンプ";if(l==="Check")return"チェック";if(l==="All-in")return"オールイン";const x=l.split(" ")[1];return(l.startsWith("Open")?"オープン ":"レイズ ")+x+"bb"}
+function short(l){if(l==="Fold")return"F";if(l==="Call")return"C";if(l==="Limp")return"L";if(l==="Check")return"X";if(l==="All-in")return"AI";return l.split(" ")[1]}
 async function load(k){
   if(!cache[k]){document.getElementById("meta").textContent="読み込み中…";const r=await fetch(`six_${k}.json`);cache[k]=await r.json()}
-  D=cache[k];KEY=k;
+  if(GAME!==(k.startsWith("mtt_")?"mtt":"cash"))return; // switched away while loading
+  if(last[GAME]!==k)return;
+  const labels=pathLabels(),seats=POS.length;
+  D=cache[k];KEY=k;POS=D.pos;STACK=D.stack||100;ANTE=D.ante||0;
+  document.getElementById("fmt").textContent=`${POS.length}-MAX · ${STACK}BB`;
   document.getElementById("meta").textContent=`${D.nodes.length} スポット · 収束 ${D.nashconv!=null?D.nashconv.toFixed(1)+" mbb":"—"}`;
   drawRfi();
   // keep the same line if possible
-  const labels=pathLabels();stack=[0];for(const l of labels){const n=D.nodes[stack[stack.length-1]];const a=n.a.indexOf(l);if(a<0||n.ch[a]<0)break;stack.push(n.ch[a])}
-  render();
+  stack=[0];if(seats===POS.length)for(const l of labels){const n=D.nodes[stack[stack.length-1]];let a=n.a.indexOf(l);if(a<0)a=n.a.findIndex(x=>x.split(" ")[0]===l.split(" ")[0]);if(a<0||n.ch[a]<0)break;stack.push(n.ch[a])}
+  fillSpot();render();
 }
 function pathLabels(){if(!D)return[];const out=[];for(let i=1;i<stack.length;i++){const n=D.nodes[stack[i-1]];out.push(n.a[n.ch.indexOf(stack[i])])}return out}
 function node(){return D.nodes[stack[stack.length-1]]}
@@ -161,31 +177,33 @@ function freq(n,a,h){return n.s[a*169+h]/100}
 function firstIn(p){let id=0;for(let k=0;k<p;k++){const n=D.nodes[id];id=n.ch[n.a.indexOf("Fold")];if(id==null||id<0)return -1}return id}
 function drawRfi(){
   const box=document.getElementById("rfis");box.innerHTML="";
-  for(let p=0;p<5;p++){
+  const m=POS.length-1;box.style.setProperty("--n",m);box.style.setProperty("--nm",m>5?4:3);box.classList.toggle("many",m>5);
+  for(let p=0;p<m;p++){
     const id=firstIn(p);if(id<0)continue;const n=D.nodes[id];
-    const oi=n.a.findIndex(x=>x!=="Fold");
+    const fi=n.a.indexOf("Fold"),acts=n.a.map((_,a)=>a).filter(a=>a!==fi),play=acts.reduce((x,a)=>x+n.sum[a],0);
     const b=document.createElement("button");b.className="rfi";b.dataset.id=id;
-    b.innerHTML=`<div class="hd"><b>${POS[p]}</b><span class="pct">${(n.sum[oi]*100).toFixed(1)}%</span></div><div class="mg">${Array.from({length:169},(_,h)=>{const f=freq(n,oi,h);return`<i style="background:${f>0.02?`color-mix(in srgb, ${color(n.a[oi])} ${Math.round(25+75*f)}%, var(--empty))`:"var(--empty)"}"></i>`}).join("")}</div>`;
+    b.innerHTML=`<div class="hd"><b>${POS[p]}</b><span class="pct">${(play*100).toFixed(1)}%</span></div><div class="mg">${Array.from({length:169},(_,h)=>{let f=0,oi=acts[0];for(const a of acts){const x=freq(n,a,h);f+=x;if(x>freq(n,oi,h))oi=a}return`<i style="background:${f>0.02?`color-mix(in srgb, ${color(n.a[oi])} ${Math.round(25+75*Math.min(f,1))}%, var(--empty))`:"var(--empty)"}"></i>`}).join("")}</div>`;
     b.addEventListener("click",()=>{stack=[0];for(let k=0;k<p;k++){const m=D.nodes[stack[stack.length-1]];stack.push(m.ch[m.a.indexOf("Fold")])}selH=null;render()});
     box.appendChild(b);
   }
 }
 function contribs(){
-  const c=[0,0,0,0,.5,1],folded=new Set(),acted={};
+  const N=POS.length,cap=p=>p===N-1?STACK-ANTE:STACK;
+  const c=POS.map((_,i)=>i===N-1?1:i===N-2?.5:0),folded=new Set(),acted={};
   for(let i=1;i<stack.length;i++){const n=D.nodes[stack[i-1]];const l=n.a[n.ch.indexOf(stack[i])];const p=n.p;acted[p]=l;
-    if(l==="Fold")folded.add(p);else if(l==="Call")c[p]=Math.min(Math.max(...c),STACK);else if(l==="All-in")c[p]=STACK;else c[p]=+l.split(" ")[1]}
+    if(l==="Fold")folded.add(p);else if(l==="Call")c[p]=Math.min(Math.max(...c),cap(p));else if(l==="Limp")c[p]=1;else if(l==="Check"){}else if(l==="All-in")c[p]=cap(p);else c[p]=+l.split(" ")[1]}
   return{c,folded,acted};
 }
 function drawTable(){
   const {c,folded,acted}=contribs();const n=node();
   const cx=170,cy=110,rx=120,ry=68;
-  const ang=[200,250,290,340,40,140];// UTG..BB around the oval
+  const ang=POS.length===8?[165,212,250,290,328,15,62,118]:[200,250,290,340,40,140];// UTG..BB around the oval
   let s=`<defs><radialGradient id="fg" cx="50%" cy="45%" r="65%"><stop offset="0" stop-color="${cssv("--felt")}"/><stop offset="1" stop-color="${cssv("--felt2")}"/></radialGradient></defs>`;
   s+=`<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="url(#fg)" stroke="${cssv("--line")}" stroke-width="6"/>`;
-  const pot=c.reduce((a,b)=>a+b,0);
+  const pot=c.reduce((a,b)=>a+b,ANTE);
   s+=`<text x="${cx}" y="${cy-4}" text-anchor="middle" fill="#fff" class="seat-lbl">POT ${+pot.toFixed(1)}bb</text>`;
   s+=`<text x="${cx}" y="${cy+14}" text-anchor="middle" fill="#fff" opacity=".75" class="seat-amt">${n?`${POS[n.p]} の番`:""}</text>`;
-  for(let p=0;p<6;p++){
+  for(let p=0;p<POS.length;p++){
     const t=ang[p]*Math.PI/180,x=cx+(rx+8)*Math.cos(t),y=cy+(ry+14)*Math.sin(t);
     const cur=n&&n.p===p,f=folded.has(p);
     const fill=cur?cssv("--sun"):f?cssv("--empty"):cssv("--panel");
@@ -210,7 +228,7 @@ function render(){
   document.querySelectorAll(".rfi").forEach(b=>b.setAttribute("aria-current",String(stack[stack.length-1]===+b.dataset.id)));
   const n=node();
   document.getElementById("who").textContent=POS[n.p];
-  document.getElementById("ctx").textContent=n.call>0?`コールに ${+n.call.toFixed(1)}bb · ポット ${+n.pot.toFixed(1)}bb`:`最初に入る · ポット ${+n.pot.toFixed(1)}bb`;
+  document.getElementById("ctx").textContent=n.call>0?`コールに ${+n.call.toFixed(1)}bb · ポット ${+n.pot.toFixed(1)}bb`:`${n.a[0]==="Check"?"SBがリンプ":"最初に入る"} · ポット ${+n.pot.toFixed(1)}bb`;
   const acts=document.getElementById("acts");acts.innerHTML="";
   n.a.forEach((l,a)=>{const b=document.createElement("button");b.className="act";const ch=n.ch[a];
     b.innerHTML=`<span class="sw" style="background:${color(l)}"></span><span>${jp(l)}${ch===-1?` <span class="note">→ ハンド終了</span>`:ch===-2?' <span class="note">（まれなライン）</span>':""}</span><span class="f num">${(n.sum[a]*100).toFixed(1)}%</span><span class="bar"><i style="width:${n.sum[a]*100}%;background:${color(l)}"></i></span>`;
@@ -247,7 +265,7 @@ function walkTo(steps){// steps: [[pos,labelPredicate]...]; fold everyone else i
   let st=[0];
   for(const [p,pred] of steps){
     while(true){const n=D.nodes[st[st.length-1]];if(!n)return null;
-      if(n.p===p){const a=n.a.findIndex(pred);if(a<0||n.ch[a]<0)return null;st.push(n.ch[a]);break}
+      if(n.p===p){const a=n.a.findIndex((l,i)=>pred(l)&&n.ch[i]>=0);if(a<0)return null;st.push(n.ch[a]);break}
       const f=n.a.indexOf("Fold");if(f<0||n.ch[f]<0)return null;st.push(n.ch[f])}
   }
   return st;
@@ -255,9 +273,13 @@ function walkTo(steps){// steps: [[pos,labelPredicate]...]; fold everyone else i
 function untilPlayer(st,p){while(true){const n=D.nodes[st[st.length-1]];if(!n)return null;if(n.p===p)return st;const f=n.a.indexOf("Fold");if(f<0||n.ch[f]<0)return null;st.push(n.ch[f])}}
 function fillSpot(){
   const op=document.getElementById("sp-op"),hero=document.getElementById("sp-hero");
-  const ov=+op.value||0;op.innerHTML=POS.slice(0,5).map((p,i)=>`<option value="${i}">${p}</option>`).join("");op.value=Math.min(ov,4);
+  const kind=document.getElementById("sp-kind"),mtt=GAME==="mtt",m=POS.length-1;
+  kind.querySelectorAll("[data-mtt]").forEach(o=>{o.hidden=o.disabled=!mtt});if(!mtt&&kind.selectedOptions[0].hasAttribute("data-mtt"))kind.value="vsopen";
+  const limp=kind.value==="vslimp";op.parentElement.hidden=limp;document.getElementById("sp-herol").hidden=limp;
+  op.previousSibling.textContent=kind.value==="vsai"?"オールイン ":"オープン ";
+  const ov=+op.value||0;op.innerHTML=POS.slice(0,m).map((p,i)=>`<option value="${i}">${p}</option>`).join("");op.value=Math.min(ov,m-1);
   const o=+op.value,hv=+hero.value;hero.innerHTML=POS.map((p,i)=>i>o?`<option value="${i}">${p}</option>`:"").join("");
-  if(hv>o)hero.value=hv;else hero.value=5;
+  if(hv>o&&hv<=m)hero.value=hv;else hero.value=m;
   document.getElementById("sp-herol").firstChild.textContent=document.getElementById("sp-kind").value==="vs3"?"3ベットする人 ":"応じる人 ";
 }
 document.getElementById("sp-op").addEventListener("change",fillSpot);
@@ -265,14 +287,21 @@ document.getElementById("sp-kind").addEventListener("change",fillSpot);
 document.getElementById("sp-go").addEventListener("click",()=>{
   const k=document.getElementById("sp-kind").value,o=+document.getElementById("sp-op").value,h=+document.getElementById("sp-hero").value;
   const isOpen=l=>l.startsWith("Open"),isRaise=l=>l.startsWith("Raise")||l==="All-in";
-  let st=k==="vsopen"?walkTo([[o,isOpen]]):walkTo([[o,isOpen],[h,isRaise]]);
-  if(st)st=untilPlayer(st,k==="vsopen"?h:o);
+  const isAi=l=>l==="All-in",sb=POS.length-2;
+  let st=k==="vslimp"?walkTo([[sb,l=>l==="Limp"]]):k==="vsai"?walkTo([[o,isAi]]):k==="vsopen"?walkTo([[o,isOpen]]):walkTo([[o,isOpen],[h,isRaise]]);
+  if(st)st=untilPlayer(st,k==="vslimp"?sb+1:k==="vs3"?o:h);
   const msg=document.getElementById("sp-msg");
   if(!st){msg.textContent="— 未収録のライン";return}
   msg.textContent="";stack=st;selH=null;render();
 });
-document.querySelectorAll(".chip[data-k]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".chip[data-k]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));load(b.dataset.k)}));
+document.getElementById("depths").innerHTML=DEPTHS.map(d=>`<button class="chip" data-k="mtt_${d}" aria-pressed="false">${d}bb</button>`).join("");
+const fail=e=>{document.getElementById("meta").textContent="読み込みに失敗しました: "+e};
+function pick(k){last[GAME]=k;document.querySelectorAll(".chip[data-k]").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.k===k)));load(k).catch(fail)}
+document.querySelectorAll(".chip[data-k]").forEach(b=>b.addEventListener("click",()=>pick(b.dataset.k)));
+document.querySelectorAll(".chip[data-g]").forEach(b=>b.addEventListener("click",()=>{
+  GAME=b.dataset.g;document.querySelectorAll(".chip[data-g]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));
+  document.querySelectorAll("[data-for]").forEach(x=>x.hidden=x.dataset.for!==GAME);selH=null;pick(last[GAME])}));
 fillSpot();
-load("r0").catch(e=>{document.getElementById("meta").textContent="読み込みに失敗しました: "+e});
+pick("r0");
 </script>
 </body></html>

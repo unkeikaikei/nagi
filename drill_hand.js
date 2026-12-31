@@ -213,7 +213,7 @@ function init(h) {
   const set = (id, f, deal) => document.querySelectorAll(`#${id} button`).forEach(b => b.onclick = () => { f(b.dataset.v); saveCfg(); draw(); if (deal) { NEXT = null; start(); } });
   set("hfrom", v => { from = v; if (v !== "pre" && seat === "all") seat = "both"; }, true); set("hseat", v => seat = v, true); set("hkeep", v => keep = v === "1", true);
   set("hauto", () => { autoGo = !autoGo; if (!autoGo) clearTimeout(timer); }, false);
-  $("rgrid").addEventListener("toggle", () => { if ($("rgrid").open) clearTimeout(timer); drawGrid(); });
+  $("rgrid").addEventListener("toggle", () => { if (!on) return; if ($("rgrid").open) clearTimeout(timer); drawGrid(); });
   $("sameflop").onclick = () => start(cur().flop);
 }
 function enter() { on = true; P = H = null; start(); }
