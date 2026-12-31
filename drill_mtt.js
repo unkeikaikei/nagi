@@ -12,7 +12,7 @@ function catOf(n, pos) {
   const early = n.h.slice(0, N - 2);
   if (n.p >= N - 2 && early.length === N - 2 && early.every(x => x.endsWith(" Fold"))) return "mbl";
   if (!live.length) return "mrfi";
-  return live.length === 1 && / Open /.test(live[0]) ? "mvo" : "mvr";
+  return / Open /.test(live[0]) && live.slice(1).every(x => x.endsWith(" Call")) ? "mvo" : "mvr";
 }
 const combos = i => { const r = Math.floor(i / 13), c = i % 13; return r === c ? 6 : r < c ? 4 : 12; };
 function pick(ws, rnd) { let t = 0; for (const w of ws) t += w; let r = rnd() * t; for (let i = 0; i < ws.length; i++) { r -= ws[i]; if (r < 0) return i; } return ws.length - 1; }
