@@ -269,7 +269,7 @@ const $=id=>document.getElementById(id);
 let PLAYER=["BB","BTN"];const POS=["OOP","IP"];
 let POT0=6, STACK=97, OPEN=3;
 const SPOT={max_bets:2};
-const SPOTS=[{k:"six_btn25_bb_v5",l:"BTN 2.5 NL25",rk:[0.05,8]},{k:"six_btn25_bb_b10_v4",l:"BTN 2.5 NL25・小ベット",rk:[0.05,8]},{k:"six_btn25_bb_v3",l:"BTN 2.5 レーキなし",rk:[0,0]},{k:"hu",l:"HU",off:"準備中"}];
+const SPOTS=[{k:"six_btn25_bb_v5",l:"BTN 2.5 NL25",rk:[0.05,8]},{k:"six_btn25_bb_b10_v5",l:"BTN 2.5 NL25・小ベット",rk:[0.05,8]},{k:"six_btn25_bb_v3",l:"BTN 2.5 レーキなし",rk:[0,0]},{k:"hu",l:"HU",off:"準備中"}];
 let SPK="hu", SP=null;const SPC={};
 const CFG_DEF={stack:100,turn:[0.75],river:[0.75],raise:[1.0],rake:0,cap:0};
 let CFG=JSON.parse(JSON.stringify(CFG_DEF));try{const c=JSON.parse(localStorage.getItem("nagi-shiomi-cfg")||"null");if(c)CFG=Object.assign(CFG,c)}catch(e){}
